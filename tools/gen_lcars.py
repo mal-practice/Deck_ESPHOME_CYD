@@ -3,6 +3,11 @@
 display / touchscreen / LVGL components. Usage: python3 tools/gen_lcars.py examples/ha_deck_cyd-28.yaml"""
 import sys
 
+# ---- Mounting ----
+# True when the unit is mounted the other way up (USB socket on the opposite side).
+# Flips the picture and the touch mapping together; no recalibration needed.
+UPSIDE_DOWN = True
+
 # ---- Palette (LCARS-inspired) ----
 ORANGE = "0xFF9900"
 PEACH = "0xFFCC99"
@@ -91,6 +96,11 @@ w("""# LCARS-inspired lighting deck for ESP32-2432S028 (2.8" CYD, ILI9341)
 # In Home Assistant, enable "Allow the device to perform Home Assistant actions"
 # on this device's ESPHome integration options, or the buttons won't do anything.
 
+substitutions:
+  # Set to true when the unit is mounted the other way up. Flips the picture
+  # and the touch mapping together; re-upload after changing it.
+  upside_down: UPSIDE_DOWN_VALUE
+
 esphome:
   name: ha-deck-cyd-28
   friendly_name: HA_Deck_CYD_28
@@ -130,14 +140,14 @@ display:
     id: tft
     model: ESP32-2432S028
     spi_id: tft_spi
-    # Landscape, matching the old LovyanGFX orientation (rotation 3 = MV|MX|MY)
+    # Landscape. Normal mounting = MV|MX|MY; upside_down clears both mirrors.
     dimensions:
       width: 320
       height: 240
     transform:
       swap_xy: true
-      mirror_x: true
-      mirror_y: true
+      mirror_x: ${ not upside_down }
+      mirror_y: ${ not upside_down }
 
 touchscreen:
   - platform: xpt2046
@@ -156,8 +166,8 @@ touchscreen:
       y_max: 3773
     transform:
       swap_xy: true
-      mirror_x: true
-      mirror_y: true
+      mirror_x: ${ not upside_down }
+      mirror_y: ${ not upside_down }
     on_touch:
       - light.turn_on:
           id: backlight
@@ -626,5 +636,6 @@ for ident, entity, plabel in ALL_ITEMS:
               - lvgl.page.show: {room_key}_page
 """)
 
+text = "".join(out).replace("UPSIDE_DOWN_VALUE", "true" if UPSIDE_DOWN else "false")
 with open(sys.argv[1], "w", encoding="utf-8") as f:
-    f.write("".join(out))
+    f.write(text)

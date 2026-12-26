@@ -5,6 +5,11 @@
 # In Home Assistant, enable "Allow the device to perform Home Assistant actions"
 # on this device's ESPHome integration options, or the buttons won't do anything.
 
+substitutions:
+  # Set to true when the unit is mounted the other way up. Flips the picture
+  # and the touch mapping together; re-upload after changing it.
+  upside_down: true
+
 esphome:
   name: ha-deck-cyd-28
   friendly_name: HA_Deck_CYD_28
@@ -44,14 +49,14 @@ display:
     id: tft
     model: ESP32-2432S028
     spi_id: tft_spi
-    # Landscape, matching the old LovyanGFX orientation (rotation 3 = MV|MX|MY)
+    # Landscape. Normal mounting = MV|MX|MY; upside_down clears both mirrors.
     dimensions:
       width: 320
       height: 240
     transform:
       swap_xy: true
-      mirror_x: true
-      mirror_y: true
+      mirror_x: ${ not upside_down }
+      mirror_y: ${ not upside_down }
 
 touchscreen:
   - platform: xpt2046
@@ -70,8 +75,8 @@ touchscreen:
       y_max: 3773
     transform:
       swap_xy: true
-      mirror_x: true
-      mirror_y: true
+      mirror_x: ${ not upside_down }
+      mirror_y: ${ not upside_down }
     on_touch:
       - light.turn_on:
           id: backlight
