@@ -103,6 +103,14 @@ font:
     size: 15
     glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/%-."
   - file: "gfonts://Antonio@700"
+    id: lcars_room
+    size: 17
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  - file: "gfonts://Antonio@700"
+    id: lcars_tiny
+    size: 12
+    glyphs: "0123456789/"
+  - file: "gfonts://Antonio@700"
     id: lcars_clock
     size: 64
     glyphs: "0123456789:"
@@ -635,10 +643,11 @@ lvgl:
             - label:
                 id: lounge_count
                 text: "0/4"
-                text_font: lcars_small
+                text_font: lcars_tiny
                 align: TOP_LEFT
             - label:
                 text: "LOUNGE"
+                text_font: lcars_room
                 align: BOTTOM_RIGHT
           on_click:
             - lvgl.page.show: lounge_page
@@ -671,10 +680,11 @@ lvgl:
             - label:
                 id: kitchen_count
                 text: "0/6"
-                text_font: lcars_small
+                text_font: lcars_tiny
                 align: TOP_LEFT
             - label:
                 text: "KITCHEN"
+                text_font: lcars_room
                 align: BOTTOM_RIGHT
           on_click:
             - lvgl.page.show: kitchen_page
@@ -707,10 +717,11 @@ lvgl:
             - label:
                 id: hall_count
                 text: "0/4"
-                text_font: lcars_small
+                text_font: lcars_tiny
                 align: TOP_LEFT
             - label:
                 text: "HALL"
+                text_font: lcars_room
                 align: BOTTOM_RIGHT
           on_click:
             - lvgl.page.show: hall_page
@@ -743,10 +754,11 @@ lvgl:
             - label:
                 id: study_count
                 text: "0/3"
-                text_font: lcars_small
+                text_font: lcars_tiny
                 align: TOP_LEFT
             - label:
                 text: "STUDY"
+                text_font: lcars_room
                 align: BOTTOM_RIGHT
           on_click:
             - lvgl.page.show: study_page
@@ -819,7 +831,8 @@ lvgl:
             widgets:
               - label:
                   text: "CORNER"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -838,7 +851,8 @@ lvgl:
             widgets:
               - label:
                   text: "CENTRE"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -855,7 +869,8 @@ lvgl:
             widgets:
               - label:
                   text: "RIGHT"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -872,7 +887,8 @@ lvgl:
             widgets:
               - label:
                   text: "TREE"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -889,7 +905,8 @@ lvgl:
             widgets:
               - label:
                   text: "ROOM OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - homeassistant.action:
                   action: homeassistant.turn_off
@@ -908,7 +925,8 @@ lvgl:
             widgets:
               - label:
                   text: "EXT 1"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -927,7 +945,8 @@ lvgl:
             widgets:
               - label:
                   text: "EXT 2"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -946,7 +965,8 @@ lvgl:
             widgets:
               - label:
                   text: "EXT 3"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -965,7 +985,8 @@ lvgl:
             widgets:
               - label:
                   text: "EXT FIRE"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -982,7 +1003,8 @@ lvgl:
             widgets:
               - label:
                   text: "EXT TREE"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -998,8 +1020,9 @@ lvgl:
             radius: 22
             widgets:
               - label:
-                  text: "KIT TREE"
-                  align: BOTTOM_RIGHT
+                  text: "TREE"
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1016,7 +1039,8 @@ lvgl:
             widgets:
               - label:
                   text: "ROOM OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - homeassistant.action:
                   action: homeassistant.turn_off
@@ -1034,8 +1058,9 @@ lvgl:
             radius: 22
             widgets:
               - label:
-                  text: "HALL LAMP"
-                  align: BOTTOM_RIGHT
+                  text: "LAMP"
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1052,7 +1077,8 @@ lvgl:
             widgets:
               - label:
                   text: "STAIRS"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1068,8 +1094,9 @@ lvgl:
             radius: 22
             widgets:
               - label:
-                  text: "HALL TREE"
-                  align: BOTTOM_RIGHT
+                  text: "TREE"
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1086,7 +1113,8 @@ lvgl:
             widgets:
               - label:
                   text: "PATIO"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1103,7 +1131,8 @@ lvgl:
             widgets:
               - label:
                   text: "ROOM OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - homeassistant.action:
                   action: homeassistant.turn_off
@@ -1122,7 +1151,8 @@ lvgl:
             widgets:
               - label:
                   text: "MAIN"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1141,7 +1171,8 @@ lvgl:
             widgets:
               - label:
                   text: "LAMP"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1160,7 +1191,8 @@ lvgl:
             widgets:
               - label:
                   text: "BLOCK"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1177,7 +1209,8 @@ lvgl:
             widgets:
               - label:
                   text: "ROOM OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - homeassistant.action:
                   action: homeassistant.turn_off
@@ -1244,7 +1277,8 @@ lvgl:
             widgets:
               - label:
                   text: "ON / OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1261,7 +1295,8 @@ lvgl:
             widgets:
               - label:
                   text: "BACK"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - lvgl.page.show: lounge_page
     - id: dim_extension_1_page
@@ -1325,7 +1360,8 @@ lvgl:
             widgets:
               - label:
                   text: "ON / OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1342,7 +1378,8 @@ lvgl:
             widgets:
               - label:
                   text: "BACK"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - lvgl.page.show: kitchen_page
     - id: dim_extension_2_page
@@ -1406,7 +1443,8 @@ lvgl:
             widgets:
               - label:
                   text: "ON / OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1423,7 +1461,8 @@ lvgl:
             widgets:
               - label:
                   text: "BACK"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - lvgl.page.show: kitchen_page
     - id: dim_extension_3_page
@@ -1487,7 +1526,8 @@ lvgl:
             widgets:
               - label:
                   text: "ON / OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1504,7 +1544,8 @@ lvgl:
             widgets:
               - label:
                   text: "BACK"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - lvgl.page.show: kitchen_page
     - id: dim_study_main_page
@@ -1605,7 +1646,8 @@ lvgl:
             widgets:
               - label:
                   text: "ON / OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1622,7 +1664,8 @@ lvgl:
             widgets:
               - label:
                   text: "BACK"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - lvgl.page.show: study_page
     - id: dim_study_lamp_page
@@ -1686,7 +1729,8 @@ lvgl:
             widgets:
               - label:
                   text: "ON / OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -1703,6 +1747,7 @@ lvgl:
             widgets:
               - label:
                   text: "BACK"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - lvgl.page.show: study_page

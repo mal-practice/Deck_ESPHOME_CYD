@@ -30,12 +30,12 @@ ROOMS = [
         ("extension_3", "light.extension_3", "EXT 3"),
         ("ext_fire", "switch.extension_tree", "EXT FIRE"),   # HA name: "Extension Fire"
         ("ext_tree", "switch.ben_lamp", "EXT TREE"),         # HA name: "Extension Tree"
-        ("kitchen_tree", "switch.kitchen_tree", "KIT TREE"),
+        ("kitchen_tree", "switch.kitchen_tree", "TREE"),
     ]),
     ("hall", "HALL", [
-        ("hall_lamp", "switch.hall_lamp", "HALL LAMP"),
+        ("hall_lamp", "switch.hall_lamp", "LAMP"),
         ("stairs", "switch.stair_lights", "STAIRS"),
-        ("hall_tree", "switch.hall_tree", "HALL TREE"),
+        ("hall_tree", "switch.hall_tree", "TREE"),
         ("patio", "switch.patio_lights", "PATIO"),
     ]),
     ("study", "STUDY", [
@@ -188,6 +188,14 @@ font:
     id: lcars_small
     size: 15
     glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/%-."
+  - file: "gfonts://Antonio@700"
+    id: lcars_room
+    size: 17
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  - file: "gfonts://Antonio@700"
+    id: lcars_tiny
+    size: 12
+    glyphs: "0123456789/"
   - file: "gfonts://Antonio@700"
     id: lcars_clock
     size: 64
@@ -398,10 +406,11 @@ for n, (key, label, items) in enumerate(ROOMS):
             - label:
                 id: {key}_count
                 text: "0/{len(items)}"
-                text_font: lcars_small
+                text_font: lcars_tiny
                 align: TOP_LEFT
             - label:
                 text: "{label}"
+                text_font: lcars_room
                 align: BOTTOM_RIGHT
           on_click:
             - lvgl.page.show: {key}_page{select_room_actions(key)}
@@ -471,7 +480,8 @@ def pill(ident, entity, label, x, y, width=PILL_W, height=PILL_H, pill_id=None, 
             widgets:
               - label:
                   text: "{label}"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_short_click:
               - homeassistant.action:
                   action: homeassistant.toggle
@@ -500,7 +510,8 @@ for key, label, items in ROOMS:
             widgets:
               - label:
                   text: "ROOM OFF"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - homeassistant.action:
                   action: homeassistant.turn_off
@@ -609,7 +620,8 @@ for ident, entity, plabel in ALL_ITEMS:
             widgets:
               - label:
                   text: "BACK"
-                  align: BOTTOM_RIGHT
+                  align: LEFT_MID
+                  x: 10
             on_click:
               - lvgl.page.show: {room_key}_page
 """)
