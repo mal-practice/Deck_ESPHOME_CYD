@@ -46,6 +46,45 @@ external_components:
       ref: main
     components: [ ha_deck ]
 
+# Brightness (0-255) of each dimmable light, for the dimmer sliders
+sensor:
+  - platform: homeassistant
+    id: lounge_corner_brightness
+    entity_id: light.lounge_corner
+    attribute: brightness
+  - platform: homeassistant
+    id: extension_1_brightness
+    entity_id: light.extension_1
+    attribute: brightness
+  - platform: homeassistant
+    id: extension_2_brightness
+    entity_id: light.extension_2
+    attribute: brightness
+  - platform: homeassistant
+    id: extension_3_brightness
+    entity_id: light.extension_3
+    attribute: brightness
+  - platform: homeassistant
+    id: study_main_brightness
+    entity_id: light.study_main_light
+    attribute: brightness
+  - platform: homeassistant
+    id: study_main_kelvin
+    entity_id: light.study_main_light
+    attribute: color_temp_kelvin
+  - platform: homeassistant
+    id: study_main_kmin
+    entity_id: light.study_main_light
+    attribute: min_color_temp_kelvin
+  - platform: homeassistant
+    id: study_main_kmax
+    entity_id: light.study_main_light
+    attribute: max_color_temp_kelvin
+  - platform: homeassistant
+    id: study_lamp_brightness
+    entity_id: light.study_lamp
+    attribute: brightness
+
 # On/off state of each light/switch: lights up its button and feeds the room counts
 text_sensor:
   - platform: homeassistant
@@ -273,6 +312,8 @@ ha_deck:
                 action: homeassistant.turn_off
                 data:
                   entity_id: light.lounge_corner
+          on_long_press:
+            - lambda: id(deck).switch_screen("dim_lounge_corner");
 
         - type: button
           position: 138, 9
@@ -360,6 +401,8 @@ ha_deck:
                 action: homeassistant.turn_off
                 data:
                   entity_id: light.extension_1
+          on_long_press:
+            - lambda: id(deck).switch_screen("dim_extension_1");
 
         - type: button
           position: 138, 9
@@ -379,6 +422,8 @@ ha_deck:
                 action: homeassistant.turn_off
                 data:
                   entity_id: light.extension_2
+          on_long_press:
+            - lambda: id(deck).switch_screen("dim_extension_2");
 
         - type: button
           position: 230, 9
@@ -398,6 +443,8 @@ ha_deck:
                 action: homeassistant.turn_off
                 data:
                   entity_id: light.extension_3
+          on_long_press:
+            - lambda: id(deck).switch_screen("dim_extension_3");
 
         - type: button
           position: 46, 125
@@ -572,6 +619,8 @@ ha_deck:
                 action: homeassistant.turn_off
                 data:
                   entity_id: light.study_main_light
+          on_long_press:
+            - lambda: id(deck).switch_screen("dim_study_main");
 
         - type: button
           position: 138, 9
@@ -591,6 +640,8 @@ ha_deck:
                 action: homeassistant.turn_off
                 data:
                   entity_id: light.study_lamp
+          on_long_press:
+            - lambda: id(deck).switch_screen("dim_study_lamp");
 
         - type: button
           position: 230, 9
@@ -610,3 +661,366 @@ ha_deck:
                 action: homeassistant.turn_off
                 data:
                   entity_id: switch.block_lamp
+
+    - name: dim_lounge_corner
+      widgets:
+
+        - type: button
+          position: 6, 9
+          dimensions: 30x222
+          icon: 󰅁
+          enabled: return true;
+          on_click:
+            - lambda: id(deck).switch_screen("lounge");
+
+        - type: slider
+          position: 46, 5
+          dimensions: 150x230
+          min: -20
+          max: 100
+          enabled: return true;
+          value: |-
+            if (id(lounge_corner_state).state != "on" || std::isnan(id(lounge_corner_brightness).state))
+              return -20;
+            return (int32_t) lroundf(id(lounge_corner_brightness).state / 2.55f);
+          on_change:
+            - if:
+                condition:
+                  lambda: return x <= 0;
+                then:
+                  - homeassistant.action:
+                      action: light.turn_off
+                      data:
+                        entity_id: light.lounge_corner
+                else:
+                  - homeassistant.action:
+                      action: light.turn_on
+                      data:
+                        entity_id: light.lounge_corner
+                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+
+        - type: button
+          position: 206, 9
+          dimensions: 106x222
+          text: "Corner"
+          icon: 󰣝
+          toggle: true
+          enabled: return true;
+          checked: return id(lounge_corner_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.lounge_corner
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.lounge_corner
+
+    - name: dim_extension_1
+      widgets:
+
+        - type: button
+          position: 6, 9
+          dimensions: 30x222
+          icon: 󰅁
+          enabled: return true;
+          on_click:
+            - lambda: id(deck).switch_screen("kitchen");
+
+        - type: slider
+          position: 46, 5
+          dimensions: 150x230
+          min: -20
+          max: 100
+          enabled: return true;
+          value: |-
+            if (id(extension_1_state).state != "on" || std::isnan(id(extension_1_brightness).state))
+              return -20;
+            return (int32_t) lroundf(id(extension_1_brightness).state / 2.55f);
+          on_change:
+            - if:
+                condition:
+                  lambda: return x <= 0;
+                then:
+                  - homeassistant.action:
+                      action: light.turn_off
+                      data:
+                        entity_id: light.extension_1
+                else:
+                  - homeassistant.action:
+                      action: light.turn_on
+                      data:
+                        entity_id: light.extension_1
+                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+
+        - type: button
+          position: 206, 9
+          dimensions: 106x222
+          text: "Ext 1"
+          icon: 󰝩
+          toggle: true
+          enabled: return true;
+          checked: return id(extension_1_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.extension_1
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.extension_1
+
+    - name: dim_extension_2
+      widgets:
+
+        - type: button
+          position: 6, 9
+          dimensions: 30x222
+          icon: 󰅁
+          enabled: return true;
+          on_click:
+            - lambda: id(deck).switch_screen("kitchen");
+
+        - type: slider
+          position: 46, 5
+          dimensions: 150x230
+          min: -20
+          max: 100
+          enabled: return true;
+          value: |-
+            if (id(extension_2_state).state != "on" || std::isnan(id(extension_2_brightness).state))
+              return -20;
+            return (int32_t) lroundf(id(extension_2_brightness).state / 2.55f);
+          on_change:
+            - if:
+                condition:
+                  lambda: return x <= 0;
+                then:
+                  - homeassistant.action:
+                      action: light.turn_off
+                      data:
+                        entity_id: light.extension_2
+                else:
+                  - homeassistant.action:
+                      action: light.turn_on
+                      data:
+                        entity_id: light.extension_2
+                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+
+        - type: button
+          position: 206, 9
+          dimensions: 106x222
+          text: "Ext 2"
+          icon: 󰝩
+          toggle: true
+          enabled: return true;
+          checked: return id(extension_2_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.extension_2
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.extension_2
+
+    - name: dim_extension_3
+      widgets:
+
+        - type: button
+          position: 6, 9
+          dimensions: 30x222
+          icon: 󰅁
+          enabled: return true;
+          on_click:
+            - lambda: id(deck).switch_screen("kitchen");
+
+        - type: slider
+          position: 46, 5
+          dimensions: 150x230
+          min: -20
+          max: 100
+          enabled: return true;
+          value: |-
+            if (id(extension_3_state).state != "on" || std::isnan(id(extension_3_brightness).state))
+              return -20;
+            return (int32_t) lroundf(id(extension_3_brightness).state / 2.55f);
+          on_change:
+            - if:
+                condition:
+                  lambda: return x <= 0;
+                then:
+                  - homeassistant.action:
+                      action: light.turn_off
+                      data:
+                        entity_id: light.extension_3
+                else:
+                  - homeassistant.action:
+                      action: light.turn_on
+                      data:
+                        entity_id: light.extension_3
+                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+
+        - type: button
+          position: 206, 9
+          dimensions: 106x222
+          text: "Ext 3"
+          icon: 󰝩
+          toggle: true
+          enabled: return true;
+          checked: return id(extension_3_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.extension_3
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.extension_3
+
+    - name: dim_study_main
+      widgets:
+
+        - type: button
+          position: 6, 9
+          dimensions: 30x222
+          icon: 󰅁
+          enabled: return true;
+          on_click:
+            - lambda: id(deck).switch_screen("study");
+
+        - type: slider
+          position: 46, 5
+          dimensions: 88x230
+          text: "Bright"
+          min: -20
+          max: 100
+          enabled: return true;
+          value: |-
+            if (id(study_main_state).state != "on" || std::isnan(id(study_main_brightness).state))
+              return -20;
+            return (int32_t) lroundf(id(study_main_brightness).state / 2.55f);
+          on_change:
+            - if:
+                condition:
+                  lambda: return x <= 0;
+                then:
+                  - homeassistant.action:
+                      action: light.turn_off
+                      data:
+                        entity_id: light.study_main_light
+                else:
+                  - homeassistant.action:
+                      action: light.turn_on
+                      data:
+                        entity_id: light.study_main_light
+                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+
+        - type: slider
+          position: 142, 5
+          dimensions: 88x230
+          text: "Warmth"
+          min: -20
+          max: 100
+          enabled: return true;
+          value: |-
+            float k = id(study_main_kelvin).state;
+            if (id(study_main_state).state != "on" || std::isnan(k))
+              return -20;
+            float kmin = std::isnan(id(study_main_kmin).state) ? 2000.0f : id(study_main_kmin).state;
+            float kmax = std::isnan(id(study_main_kmax).state) ? 6500.0f : id(study_main_kmax).state;
+            if (kmax <= kmin) return -20;
+            return (int32_t) lroundf((kmax - k) / (kmax - kmin) * 100.0f);
+          on_change:
+            - homeassistant.action:
+                action: light.turn_on
+                data:
+                  entity_id: light.study_main_light
+                  color_temp_kelvin: !lambda |-
+                    float kmin = std::isnan(id(study_main_kmin).state) ? 2000.0f : id(study_main_kmin).state;
+                    float kmax = std::isnan(id(study_main_kmax).state) ? 6500.0f : id(study_main_kmax).state;
+                    float w = std::max<int32_t>(0, std::min<int32_t>(x, 100)) / 100.0f;
+                    return std::to_string((int) lroundf(kmax - w * (kmax - kmin)));
+
+        - type: button
+          position: 238, 9
+          dimensions: 74x222
+          text: "Main"
+          icon: 󰝩
+          toggle: true
+          enabled: return true;
+          checked: return id(study_main_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.study_main_light
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.study_main_light
+
+    - name: dim_study_lamp
+      widgets:
+
+        - type: button
+          position: 6, 9
+          dimensions: 30x222
+          icon: 󰅁
+          enabled: return true;
+          on_click:
+            - lambda: id(deck).switch_screen("study");
+
+        - type: slider
+          position: 46, 5
+          dimensions: 150x230
+          min: -20
+          max: 100
+          enabled: return true;
+          value: |-
+            if (id(study_lamp_state).state != "on" || std::isnan(id(study_lamp_brightness).state))
+              return -20;
+            return (int32_t) lroundf(id(study_lamp_brightness).state / 2.55f);
+          on_change:
+            - if:
+                condition:
+                  lambda: return x <= 0;
+                then:
+                  - homeassistant.action:
+                      action: light.turn_off
+                      data:
+                        entity_id: light.study_lamp
+                else:
+                  - homeassistant.action:
+                      action: light.turn_on
+                      data:
+                        entity_id: light.study_lamp
+                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+
+        - type: button
+          position: 206, 9
+          dimensions: 106x222
+          text: "Lamp"
+          icon: 󰥟
+          toggle: true
+          enabled: return true;
+          checked: return id(study_lamp_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.study_lamp
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.study_lamp
