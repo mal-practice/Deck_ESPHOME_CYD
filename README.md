@@ -5,7 +5,7 @@ This project is inspired by the CYD Screen (2 USB Version) support component for
 To launch the application on `ESP32-2432S024R`, use the command:
 
 ```bash
-esphome run examples/ha_deck_cyd.yaml
+esphome run examples/ha_deck_cyd-24.yaml
 ```
 
 For `ESP32-2432S028`, use the command:
@@ -13,6 +13,13 @@ For `ESP32-2432S028`, use the command:
 ```bash
 esphome run examples/ha_deck_cyd-28.yaml
 ```
+
+### Fork notes (ESPHome 2026.x)
+
+- **Secrets:** copy `examples/secrets.example.yaml` to `examples/secrets.yaml` and fill in your Wi-Fi, OTA password, API encryption key and home-screen title. `secrets.yaml` is git-ignored.
+- **Home Assistant:** after adopting the device, enable *"Allow the device to perform Home Assistant actions"* in the ESPHome integration options, or the buttons won't control anything.
+- **Builds on current ESPHome:** ESPHome now compiles Arduino projects through ESP-IDF. The device components re-enable the ESP-IDF parts LovyanGFX needs (`esp_lcd` etc.), pass the LVGL flags with `add_build_flag`, and set `LV_KCONFIG_IGNORE` so LVGL uses `lv_conf.h`. Without that, LVGL's tick stays at 0 and touch input is never read.
+- **2.8" example:** `ha_deck_cyd-28.yaml` is a rooms-based lighting layout. The home screen shows lights-on counts per room and an *All off* button; each room screen has on/off tiles.
 
 The code has been completely rewritten to display a view and provide control of connected objects on my Home Assistant server (e.g., light control, temperature display, etc.).
 

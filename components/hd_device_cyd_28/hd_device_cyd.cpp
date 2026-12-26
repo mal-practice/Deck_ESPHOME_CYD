@@ -43,8 +43,7 @@ void IRAM_ATTR touchpad_read(lv_indev_drv_t *indev_driver, lv_indev_data_t *data
         data->point.x = x;
         data->point.y = y;
         data->state = LV_INDEV_STATE_PR;
-        ESP_LOGCONFIG(TAG, "28X: %d ", x);
-        ESP_LOGCONFIG(TAG, "Y: %d ", y);
+        ESP_LOGV(TAG, "Touch x=%d y=%d", x, y);
     } else {
         data->state = LV_INDEV_STATE_REL;
     }
@@ -111,6 +110,7 @@ void HaDeckDevice::loop() {
     lv_timer_handler();
 
     unsigned long ms = millis();
+
     if (ms - time_ > 60000) {
         time_ = ms;
         ESP_LOGCONFIG(TAG, "Free memory: %d bytes", esp_get_free_heap_size());

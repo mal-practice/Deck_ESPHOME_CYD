@@ -28,6 +28,14 @@ LVGL_BUILD_FLAGS = [
 ]
 
 async def to_code(config):
+    # ESPHome 2025.x+ strips unused ESP-IDF components; LovyanGFX needs these.
+    try:
+        from esphome.components.esp32 import include_builtin_idf_component
+        for comp in ("esp_lcd", "esp_driver_ledc", "esp_driver_i2c"):
+            include_builtin_idf_component(comp)
+    except ImportError:
+        pass
+
     whereami = os.path.realpath(__file__)
     component_dir = os.path.dirname(whereami)
 
@@ -37,8 +45,13 @@ async def to_code(config):
     cg.add_library("lovyan03/LovyanGFX", "^1.1")
     cg.add_library("lvgl/lvgl", "^8.3")
     #cg.add_library("paulstoffregen/XPT2046_Touchscreen", "^1.4")
-    cg.add_platformio_option("build_flags", LVGL_BUILD_FLAGS)
-    cg.add_platformio_option("build_flags", ["-D LV_CONF_PATH='"+lv_conf_path+"'"])
+    # PlatformIO build_flags are ignored by ESPHome's native ESP-IDF build; use add_build_flag.
+    cg.add_build_flag("-DLV_USE_DEV_VERSION=1")
+    cg.add_build_flag("-DLV_LVGL_H_INCLUDE_SIMPLE=1")
+    # Under ESP-IDF, LVGL defaults to its Kconfig settings (CONFIG_LV_CONF_SKIP=y) and
+    # ignores lv_conf.h, leaving the LVGL tick at 0 so touch input is never polled.
+    cg.add_build_flag("-DLV_KCONFIG_IGNORE=1")
+    cg.add_build_flag('-DLV_CONF_PATH="' + lv_conf_path + '"')
 
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)

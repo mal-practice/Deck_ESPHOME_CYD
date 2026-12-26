@@ -7,7 +7,7 @@ LGFX::LGFX(void)
 {
   {
     auto cfg = _bus_instance.config();
-    cfg.spi_host = VSPI_HOST;
+    cfg.spi_host = SPI3_HOST;  // VSPI_HOST was removed in newer ESP-IDF; same peripheral
     cfg.freq_write = 40000000;
     cfg.freq_read  = 16000000;
     cfg.spi_3wire  = false;

@@ -1,5 +1,5 @@
 #include "hd_device_cyd.h"
-#include "Room_rgb565.h"
+// bg_room is declared via LV_IMG_DECLARE in hd_device_cyd.h (defined in bg_room.c)
 #include "LovyanGFX.hpp"
 
 namespace esphome {

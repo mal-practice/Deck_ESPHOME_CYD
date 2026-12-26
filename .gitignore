@@ -39,3 +39,5 @@ secrets.yaml
 *~
 *.bak
 *.swp
+# Local backup of the original example config
+*.original.yaml

@@ -1,11 +1,11 @@
+# Rooms-based lighting deck for ESP32-2432S028 (2.8" CYD)
+# Needs examples/secrets.yaml with: wifi_ssid, wifi_password, ota_password, api_key, deck_title
+#
+# In Home Assistant, enable "Allow the device to perform Home Assistant actions"
+# on this device's ESPHome integration options, or the buttons won't do anything.
+
 substitutions:
   SCREEN_MAIN: master
-  SCREEN_LED: led
-  SCREEN_HEAT: heat
-  SCREEN_TEMP: temperature
-  SCREEN_GARDEN: garden
-  SCREEN_POWER: power
-
 
 esphome:
   name: ha-deck-cyd-28
@@ -19,11 +19,12 @@ esp32:
   board: esp32dev
   framework:
     type: arduino
-    
 
 logger:
 
 api:
+  encryption:
+    key: !secret api_key
 
 wifi:
   ssid: !secret wifi_ssid
@@ -32,14 +33,9 @@ wifi:
 ota:
   - platform: esphome
     id: my_ota
-    password: "Old password"
+    password: !secret ota_password
 
 external_components:
-  #- source:
-  #    type: git
-  #    url: https://github.com/ivan-rio/ha_deck_cyd
-  #    ref: main
-  #  components: [ hd_device_cyd]
   - source:
       type: local
       path: ../components
@@ -50,126 +46,64 @@ external_components:
       ref: main
     components: [ ha_deck ]
 
-
-sensor:
-#Custom HomeAssistant
+# On/off state of each light/switch: lights up its button and feeds the room counts
+text_sensor:
   - platform: homeassistant
-    id: temp_ellie
-    entity_id: sensor.temperature_ellie_temperature
-    unit_of_measurement: "°C"
+    id: lounge_corner_state
+    entity_id: light.lounge_corner
   - platform: homeassistant
-    id: temp_iris
-    entity_id: sensor.temperature_iris_temperature
-    unit_of_measurement: "°C"
+    id: lounge_centre_state
+    entity_id: switch.lounge_centre
   - platform: homeassistant
-    id: temp_chambre
-    entity_id: sensor.t_chambre_temperature
-    unit_of_measurement: "°C"
+    id: lounge_right_state
+    entity_id: switch.lounge_right
   - platform: homeassistant
-    id: temp_bureau
-    entity_id: sensor.temperature_bureau_temperature
-    unit_of_measurement: "°C"
+    id: lounge_tree_state
+    entity_id: switch.lounge_tree
   - platform: homeassistant
-    id: temp_sdb
-    entity_id: sensor.t_salle_de_bain_temperature
-    unit_of_measurement: "°C"
+    id: extension_1_state
+    entity_id: light.extension_1
   - platform: homeassistant
-    id: temp_salon
-    entity_id: sensor.climatisation_temperature
-    unit_of_measurement: "°C"
-
-  # Power
+    id: extension_2_state
+    entity_id: light.extension_2
   - platform: homeassistant
-    id: house_power
-    entity_id: sensor.house_power_channel_1_power
-    unit_of_measurement: "W"
+    id: extension_3_state
+    entity_id: light.extension_3
   - platform: homeassistant
-    id: solar_power
-    entity_id: sensor.production_solaire
-    unit_of_measurement: "W"
+    id: ext_fire_state
+    entity_id: switch.extension_tree
   - platform: homeassistant
-    id: mining_power
-    entity_id: sensor.prise_pc_power
-    unit_of_measurement: "W"
+    id: ext_tree_state
+    entity_id: switch.ben_lamp
   - platform: homeassistant
-    id: pool_power
-    entity_id: sensor.shellyplus1pm_80646fe2e87c_switch_0_power
-    unit_of_measurement: "W"
+    id: kitchen_tree_state
+    entity_id: switch.kitchen_tree
   - platform: homeassistant
-    id: heat_pump_power
-    entity_id: sensor.house_power_channel_2_power
-    unit_of_measurement: "W"
+    id: hall_lamp_state
+    entity_id: switch.hall_lamp
   - platform: homeassistant
-    id: desk_power
-    entity_id: sensor.prise_bureau_power
-    unit_of_measurement: "W"
+    id: stairs_state
+    entity_id: switch.stair_lights
   - platform: homeassistant
-    id: arrosage_power
-    entity_id: sensor.sonoff_1000a93832_power
-    unit_of_measurement: "W"
+    id: hall_tree_state
+    entity_id: switch.hall_tree
   - platform: homeassistant
-    id: chauffage_ellie_power
-    entity_id: sensor.shellyplus1pm_b0b21c0f5ce4_switch_0_power
-    unit_of_measurement: "W"
+    id: patio_state
+    entity_id: switch.patio_lights
   - platform: homeassistant
-    id: chauffage_iris_power
-    entity_id: sensor.shelly_chauffage_iris_switch_0_power
-    unit_of_measurement: "W"
+    id: study_main_state
+    entity_id: light.study_main_light
   - platform: homeassistant
-    id: seche_serviete_power
-    entity_id: sensor.sonoff_1000cd59e2_power
-    unit_of_measurement: "W"
+    id: study_lamp_state
+    entity_id: light.study_lamp
   - platform: homeassistant
-    id: machine_laver_power
-    entity_id: sensor.prise_machines_laver_puissance
-    unit_of_measurement: "W"
-  - platform: homeassistant
-    id: lave_vaisselle_power
-    entity_id: sensor.sunology_puissance
-    unit_of_measurement: "W"
-
-
-text_sensor:    
-#custom
-  - platform: homeassistant
-    id: lampe_tele_state
-    entity_id: switch.sonoff_lampe_tele
-
-  - platform: homeassistant
-    id: lit_iris_state
-    entity_id: switch.sonoff_lumiere_lit_iris
-  - platform: homeassistant
-    id: prise_ellie_state
-    entity_id: switch.prise_ellie
-
-  - platform: homeassistant
-    id: dressing_state
-    entity_id: light.led_chambre_parent
-  
-  - platform: homeassistant
-    id: chauffage_ellie_state
-    entity_id: switch.shellyplus1pm_chauf_ellie
-  - platform: homeassistant
-    id: chauffage_iris_state
-    entity_id: switch.shelly_chauffage_iris
-  - platform: homeassistant
-    id: seche_serviette_state
-    entity_id: switch.sonoff_seche_serviette
-  - platform: homeassistant
-    id: arrosage_state
-    entity_id: switch.sonoff_arrosage
-  - platform: homeassistant
-    id: pool_state
-    entity_id: switch.shellyplus1pm_80646fe2e87c_switch_0
-  - platform: homeassistant
-    id: mining_state
-    entity_id: switch.prise_pc_outlet
-
+    id: block_lamp_state
+    entity_id: switch.block_lamp
 
 time:
   - platform: sntp
     id: sntp_time
-    timezone: Europe/Paris
+    timezone: Europe/London
     on_time:
       - cron: '* * * * * *'
         then:
@@ -208,9 +142,6 @@ number:
 
 output:
   - platform: ledc
-    pin: 10
-    id: out_10
-  - platform: ledc
     pin: GPIO27
     id: backlight
 
@@ -222,71 +153,20 @@ light:
     gamma_correct: 1.0
     restore_mode: ALWAYS_ON
 
-switch:
-#Custom
-  - platform: homeassistant
-    id: lampe_tele
-    entity_id: switch.sonoff_lampe_tele
-  - platform: homeassistant
-    id: lampe_ellie
-    entity_id: switch.prise_ellie
-  - platform: homeassistant
-    id: lampe_lit_iris
-    entity_id: switch.sonoff_lumiere_lit_iris
-  - platform: homeassistant
-    id: prise_ours_iris
-    entity_id: switch.sonoff_prise_ours_iris
-  - platform: homeassistant
-    id: arrosage
-    entity_id: switch.sonoff_arrosage
-  - platform: homeassistant
-    id: chauffage_ellie
-    entity_id: switch.shellyplus1pm_chauf_ellie
-  - platform: homeassistant
-    id: chauffage_iris
-    entity_id: switch.shelly_chauffage_iris
-  - platform: homeassistant
-    id: seche_serviette
-    entity_id: switch.sonoff_seche_serviette
-  - platform: homeassistant
-    id: dressing
-    entity_id: light.led_chambre_parent
-  - platform: homeassistant
-    id: pool
-    entity_id: switch.shellyplus1pm_80646fe2e87c_switch_0
-  - platform: homeassistant
-    id: mining
-    entity_id: switch.prise_pc_outlet
-
 hd_device_cyd_28:
   id: device
   brightness: 100
-
-#script:
-#  - id: update_display
-#    mode: restart 
-#    then:
-#      - lvgl.label.update:
-#        - id: local_time
-#          text: !lambda |-
-#            int value = id(housePower).state;
-#            if (value < 0) {
-#              return (std::string("-") + std::to_string(std::abs(value)) + " W").c_str();
-#            } else {
-#              return (std::to_string(value) + " W").c_str();
-#            }
 
 ha_deck:
   id: deck
   main_screen: ${SCREEN_MAIN}
   inactivity:
     period: 60 # seconds
-    #blank_screen: true
   on_inactivity_change:
-    lambda:  |-
+    lambda: |-
       if (x) {
         id(device).set_brightness(id(inactive_screen_brightness).state);
-        id(device).on_screen_change("main");
+        id(deck).switch_screen("${SCREEN_MAIN}");
       } else {
         id(device).set_brightness(id(screen_brightness).state);
       }
@@ -298,163 +178,75 @@ ha_deck:
           position: 10, 10
           dimensions: 224x100
           enabled: return true;
-          text: Marmotte House
-          on_click:
-            lambda: id(deck).switch_screen("$SCREEN_POWER");
+          text: !secret deck_title
 
         - type: button
           position: 244, 10
           dimensions: 68x100
-          text: "Alarme"
-          icon: 󰦝
-          toggle: true
+          text: "All off"
+          icon: 󰐥
           enabled: return true;
-          checked: |-
-            if(id(lampe_tele_state).state == "on") { return 1; }
-            else { return 0; }
-          on_turn_on:
-            - homeassistant.service:
-                service: switch.turn_on
+          on_click:
+            - homeassistant.action:
+                action: homeassistant.turn_off
                 data:
-                  entity_id: switch.sonoff_lampe_tele
-            - switch.turn_on: lampe_tele
-          on_turn_off:
-            - homeassistant.service:
-                service: switch.turn_off
-                data:
-                  entity_id: switch.sonoff_lampe_tele
-            - switch.turn_off: lampe_tele
+                  entity_id: "light.lounge_corner, switch.lounge_centre, switch.lounge_right, switch.lounge_tree, light.extension_1, light.extension_2, light.extension_3, switch.extension_tree, switch.ben_lamp, switch.kitchen_tree, switch.hall_lamp, switch.stair_lights, switch.hall_tree, switch.patio_lights, light.study_main_light, light.study_lamp, switch.block_lamp"
 
-        - type: button
+        - type: value-card
+          id: lounge_card
           position: 10, 120
           dimensions: 68x110
-          text: "Lumière"
-          icon: 󰝩
+          text: "Lounge"
+          icon: 󰒹
           enabled: return true;
+          value: |-
+            int on = (id(lounge_corner_state).state == "on") + (id(lounge_centre_state).state == "on") + (id(lounge_right_state).state == "on") + (id(lounge_tree_state).state == "on");
+            return std::to_string(on) + "/4";
           on_click:
-            lambda: id(deck).switch_screen("$SCREEN_LED");
-          on_long_press:
-            - logger.log: "Lights long pressed"
+            - lambda: id(deck).switch_screen("lounge");
 
-        - type: button
+        - type: value-card
+          id: kitchen_card
           position: 88, 120
           dimensions: 68x110
-          text: "Chauf."
-          icon: 󰐸
+          text: "Kitchen"
+          icon: 󰩰
           enabled: return true;
+          value: |-
+            int on = (id(extension_1_state).state == "on") + (id(extension_2_state).state == "on") + (id(extension_3_state).state == "on") + (id(ext_fire_state).state == "on") + (id(ext_tree_state).state == "on") + (id(kitchen_tree_state).state == "on");
+            return std::to_string(on) + "/6";
           on_click:
-            lambda: |-
-                id(deck).switch_screen("$SCREEN_HEAT");
+            - lambda: id(deck).switch_screen("kitchen");
 
-        - type: button
+        - type: value-card
+          id: hall_card
           position: 166, 120
           dimensions: 68x110
-          text: "Jardin"
-          icon: 󰐅
+          text: "Hall"
+          icon: 󰠚
           enabled: return true;
+          value: |-
+            int on = (id(hall_lamp_state).state == "on") + (id(stairs_state).state == "on") + (id(hall_tree_state).state == "on") + (id(patio_state).state == "on");
+            return std::to_string(on) + "/4";
           on_click:
-            lambda: |-
-                id(deck).switch_screen("$SCREEN_GARDEN");
+            - lambda: id(deck).switch_screen("hall");
 
-        - type: button
+        - type: value-card
+          id: study_card
           position: 244, 120
           dimensions: 68x110
-          text: "Temp."
-          icon: 󰽕
+          text: "Study"
+          icon: 󱈹
           enabled: return true;
+          value: |-
+            int on = (id(study_main_state).state == "on") + (id(study_lamp_state).state == "on") + (id(block_lamp_state).state == "on");
+            return std::to_string(on) + "/3";
           on_click:
-            lambda: |-
-                id(deck).switch_screen("$SCREEN_TEMP");
-                id(device).on_screen_change("temperature");
+            - lambda: id(deck).switch_screen("study");
 
-    - name: ${SCREEN_LED}
+    - name: lounge
       widgets:
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("$SCREEN_MAIN");
 
-        #- type: slider
-        #  position: 80, 8
-        #  dimensions: 60x223
-        #  text: Screen
-        #  min: 0
-        #  max: 100
-        #  enabled: return true;
-        #  value: return id(device).get_brightness();
-        #  on_change:
-        #    lambda: id(device).set_brightness(x);
-
-        #- type: slider
-        #  position: 155, 8
-        #  dimensions: 60x165
-          #text: "Light 1"
-        #  min: 1
-        #  max: 255
-        #  enabled: return true;
-        #  value: |-
-        #    if(id(light_01_brightness).state <= 255) { return id(light_01_brightness).state; }
-        #    else { return 0; }
-        #  on_change:
-        #    - homeassistant.service:
-        #        service: light.turn_on
-        #        data:
-        #          entity_id: light.wled_table_2
-        #          brightness: !lambda return x;
-
-        - type: button
-          position: 46, 9
-          dimensions: 68x110
-          text: "Lit Iris"
-          icon: 󱞓
-          toggle: true
-          enabled: return true;
-          checked: |-
-            if(id(lit_iris_state).state == "on") { return 1; }
-            else { return 0; }
-          on_turn_on:
-            - switch.turn_on: lampe_lit_iris
-          on_turn_off:
-            - switch.turn_off: lampe_lit_iris
-            
-        - type: button
-          position: 124, 9
-          dimensions: 68x110
-          text: "Ch.Ellie"
-          icon: 󱞓
-          toggle: true
-          enabled: return true;
-          checked: |-
-            if(id(prise_ellie_state).state == "on") { return 1; }
-            else { return 0; }
-          on_turn_on:
-            - switch.turn_on: lampe_ellie
-          on_turn_off:
-            - switch.turn_off: lampe_ellie
-
-
-        - type: button
-          position: 202, 9
-          dimensions: 68x110
-          text: "Mining"
-          icon: 󰟀
-          toggle: true
-          enabled: return true;
-          checked: |-
-            if(id(mining_state).state == "on") { return 1; }
-            else { return 0; }
-          on_turn_on:
-            - switch.turn_on: mining
-          on_turn_off:
-            - switch.turn_off: mining
-
-
-       
-    - name: ${SCREEN_HEAT}
-      widgets:
         - type: button
           position: 6, 9
           dimensions: 30x222
@@ -465,127 +257,83 @@ ha_deck:
 
         - type: button
           position: 46, 9
-          dimensions: 68x110
-          text: "Iris"
-          icon: 󰐸
+          dimensions: 84x106
+          text: "Corner"
+          icon: 󰣝
           toggle: true
           enabled: return true;
-          checked: |-
-            if(id(chauffage_iris_state).state == "on") { return 1; }
-            else { return 0; }
+          checked: return id(lounge_corner_state).state == "on";
           on_turn_on:
-            - switch.turn_on: chauffage_iris
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.lounge_corner
           on_turn_off:
-            - switch.turn_off: chauffage_iris
-        
-        - type: button
-          position: 124, 9
-          dimensions: 68x110
-          text: "Ellie"
-          icon: 󰐸
-          toggle: true
-          enabled: return true;
-          checked: |-
-            if(id(chauffage_ellie_state).state == "on") { return 1; }
-            else { return 0; }
-          on_turn_on:
-            - switch.turn_on: chauffage_ellie
-          on_turn_off:
-            - switch.turn_off: chauffage_ellie
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.lounge_corner
 
         - type: button
-          position: 202, 9
-          dimensions: 68x110
-          text: "Seche Serv"
-          icon: 󰾦
+          position: 138, 9
+          dimensions: 84x106
+          text: "Centre"
+          icon: 󰌵
           toggle: true
           enabled: return true;
-          checked: |-
-            if(id(seche_serviette_state).state == "on") { return 1; }
-            else { return 0; }
+          checked: return id(lounge_centre_state).state == "on";
           on_turn_on:
-            - switch.turn_on: seche_serviette
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: switch.lounge_centre
           on_turn_off:
-            - switch.turn_off: seche_serviette
-    
-    - name: ${SCREEN_TEMP}
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: switch.lounge_centre
+
+        - type: button
+          position: 230, 9
+          dimensions: 84x106
+          text: "Right"
+          icon: 󰚵
+          toggle: true
+          enabled: return true;
+          checked: return id(lounge_right_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: switch.lounge_right
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: switch.lounge_right
+
+        - type: button
+          position: 46, 125
+          dimensions: 84x106
+          text: "Tree"
+          icon: 󰐅
+          toggle: true
+          enabled: return true;
+          checked: return id(lounge_tree_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: switch.lounge_tree
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: switch.lounge_tree
+
+    - name: kitchen
       widgets:
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: |-
-                id(deck).switch_screen("$SCREEN_MAIN");
-                id(device).on_screen_change("main");
 
-        - type: value-card
-          id: temp_salon_card
-          position: 77, 119
-          #text: Salon
-          dimensions: 58x80
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%.1f", id(temp_salon).state);
-            return std::string(buff);
-
-        - type: value-card
-          id: temp_bureau_card
-          position: 120, 23
-          dimensions: 82x89
-          #text: Bureau
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%.1f", id(temp_bureau).state);
-            return std::string(buff);
-        - type: value-card
-          id: temp_SDB_card
-          position: 202, 23
-          dimensions: 45x89
-          #text: S.d.B.
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%.0f", id(temp_sdb).state);
-            return std::string(buff);
-        - type: value-card
-          id: temp_Iris_card
-          position: 246, 36
-          dimensions: 57x96
-          #text: Iris
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%.1f", id(temp_iris).state);
-            return std::string(buff);
-        - type: value-card
-          id: temp_ellie_card
-          #unit: °C
-          position: 157, 140
-          dimensions: 73x96
-          #text: Ellie
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%.1f", id(temp_ellie).state);
-            return std::string(buff);
-        - type: value-card
-          id: temp_parent_card
-          #unit: °C
-          position: 226, 140
-          dimensions: 78x96
-          #text: Parents
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%.1f", id(temp_chambre).state);
-            return std::string(buff);
-
-    - name: ${SCREEN_POWER}
-      widgets:
         - type: button
           position: 6, 9
           dimensions: 30x222
@@ -594,142 +342,123 @@ ha_deck:
           on_click:
             - lambda: id(deck).switch_screen("$SCREEN_MAIN");
 
-        # First row (y = 9)
-        - type: value-card
-          id: house_power_card
+        - type: button
           position: 46, 9
-          dimensions: 68x110
-          text: "House"
+          dimensions: 84x106
+          text: "Ext 1"
+          icon: 󰝩
+          toggle: true
           enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(house_power).state);
-            return std::string(buff);
+          checked: return id(extension_1_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.extension_1
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.extension_1
 
-        - type: value-card
-          id: solar_power_card
-          position: 124, 9
-          dimensions: 68x110
-          text: "Solar"
+        - type: button
+          position: 138, 9
+          dimensions: 84x106
+          text: "Ext 2"
+          icon: 󰝩
+          toggle: true
           enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(solar_power).state);
-            return std::string(buff);
+          checked: return id(extension_2_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.extension_2
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.extension_2
 
-        - type: value-card
-          id: mining_power_card
-          position: 202, 9
-          dimensions: 68x110
-          text: "Mining"
+        - type: button
+          position: 230, 9
+          dimensions: 84x106
+          text: "Ext 3"
+          icon: 󰝩
+          toggle: true
           enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(mining_power).state);
-            return std::string(buff);
+          checked: return id(extension_3_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.extension_3
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.extension_3
 
-        - type: value-card
-          id: pool_power_card
-          position: 280, 9
-          dimensions: 68x110
-          text: "Pool"
+        - type: button
+          position: 46, 125
+          dimensions: 84x106
+          text: "Ext. Fire"
+          icon: 󰸮
+          toggle: true
           enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(pool_power).state);
-            return std::string(buff);
+          checked: return id(ext_fire_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: switch.extension_tree
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: switch.extension_tree
 
-        # Second row (y = 129 = 9 + 110 + 10)
-        - type: value-card
-          id: heat_pump_power_card
-          position: 46, 129
-          dimensions: 68x110
-          text: "HeatPump"
+        - type: button
+          position: 138, 125
+          dimensions: 84x106
+          text: "Ext. Tree"
+          icon: 󰐅
+          toggle: true
           enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(heat_pump_power).state);
-            return std::string(buff);
+          checked: return id(ext_tree_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: switch.ben_lamp
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: switch.ben_lamp
 
-        - type: value-card
-          id: desk_power_card
-          position: 124, 129
-          dimensions: 68x110
-          text: "Desk"
+        - type: button
+          position: 230, 125
+          dimensions: 84x106
+          text: "Kit. Tree"
+          icon: 󰐅
+          toggle: true
           enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(desk_power).state);
-            return std::string(buff);
+          checked: return id(kitchen_tree_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: switch.kitchen_tree
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: switch.kitchen_tree
 
-        - type: value-card
-          id: arrosage_power_card
-          position: 202, 129
-          dimensions: 68x110
-          text: "Arrosage"
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(arrosage_power).state);
-            return std::string(buff);
-
-        - type: value-card
-          id: chauffage_ellie_power_card
-          position: 280, 129
-          dimensions: 68x110
-          text: "Ch. Ellie"
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(chauffage_ellie_power).state);
-            return std::string(buff);
-
-        - type: value-card
-          id: chauffage_iris_power_card
-          position: 358, 129
-          dimensions: 68x110
-          text: "Ch. Iris"
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(chauffage_iris_power).state);
-            return std::string(buff);
-
-        - type: value-card
-          id: seche_serviete_power_card
-          position: 436, 129
-          dimensions: 68x110
-          text: "Sèche"
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(seche_serviete_power).state);
-            return std::string(buff);
-
-        - type: value-card
-          id: lave_vaisselle_power_card
-          position: 514, 129
-          dimensions: 68x110
-          text: "Vaisselle"
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(lave_vaisselle_power).state);
-            return std::string(buff);
-
-        - type: value-card
-          id: machine_laver_power_card
-          position: 592, 129
-          dimensions: 68x110
-          text: "Laver"
-          enabled: return true;
-          value: |-
-            char buff[10] = "-";
-            sprintf(buff, "%d", (int)id(machine_laver_power).state);
-            return std::string(buff);
-    
-    - name: ${SCREEN_GARDEN}
+    - name: hall
       widgets:
+
         - type: button
           position: 6, 9
           dimensions: 30x222
@@ -737,50 +466,147 @@ ha_deck:
           enabled: return true;
           on_click:
             - lambda: id(deck).switch_screen("$SCREEN_MAIN");
-        
+
         - type: button
           position: 46, 9
-          dimensions: 80x106
-          text: "Arrosage"
-          icon: 󱁠
+          dimensions: 84x106
+          text: "Hall lamp"
+          icon: 󰚵
           toggle: true
           enabled: return true;
-          checked: |-
-            if(id(arrosage_state).state == "on") { return 1; }
-            else { return 0; }
+          checked: return id(hall_lamp_state).state == "on";
           on_turn_on:
-            - homeassistant.service:
-                service: switch.turn_on
+            - homeassistant.action:
+                action: homeassistant.turn_on
                 data:
-                  entity_id: switch.sonoff_arrosage
-            - switch.turn_on: arrosage
+                  entity_id: switch.hall_lamp
           on_turn_off:
-            - homeassistant.service:
-                service: switch.turn_off
+            - homeassistant.action:
+                action: homeassistant.turn_off
                 data:
-                  entity_id: switch.sonoff_arrosage
-            - switch.turn_off: arrosage
+                  entity_id: switch.hall_lamp
 
         - type: button
-          position: 136, 9
-          dimensions: 80x106
-          text: "Piscine"
-          icon: 󰘆
+          position: 138, 9
+          dimensions: 84x106
+          text: "Stairs"
+          icon: 󰓍
           toggle: true
           enabled: return true;
-          checked: |-
-            if(id(pool_state).state == "on") { return 1; }
-            else { return 0; }
+          checked: return id(stairs_state).state == "on";
           on_turn_on:
-            - homeassistant.service:
-                service: switch.turn_on
+            - homeassistant.action:
+                action: homeassistant.turn_on
                 data:
-                  entity_id: switch.shellyplus1pm_80646fe2e87c_switch_0
-            - switch.turn_on: pool
+                  entity_id: switch.stair_lights
           on_turn_off:
-            - homeassistant.service:
-                service: switch.turn_off
+            - homeassistant.action:
+                action: homeassistant.turn_off
                 data:
-                  entity_id: switch.shellyplus1pm_80646fe2e87c_switch_0
-            - switch.turn_off: pool
+                  entity_id: switch.stair_lights
 
+        - type: button
+          position: 230, 9
+          dimensions: 84x106
+          text: "Hall Tree"
+          icon: 󰐅
+          toggle: true
+          enabled: return true;
+          checked: return id(hall_tree_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: switch.hall_tree
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: switch.hall_tree
+
+        - type: button
+          position: 46, 125
+          dimensions: 84x106
+          text: "Patio"
+          icon: 󱁔
+          toggle: true
+          enabled: return true;
+          checked: return id(patio_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: switch.patio_lights
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: switch.patio_lights
+
+    - name: study
+      widgets:
+
+        - type: button
+          position: 6, 9
+          dimensions: 30x222
+          icon: 󰅁
+          enabled: return true;
+          on_click:
+            - lambda: id(deck).switch_screen("$SCREEN_MAIN");
+
+        - type: button
+          position: 46, 9
+          dimensions: 84x106
+          text: "Main"
+          icon: 󰝩
+          toggle: true
+          enabled: return true;
+          checked: return id(study_main_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.study_main_light
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.study_main_light
+
+        - type: button
+          position: 138, 9
+          dimensions: 84x106
+          text: "Lamp"
+          icon: 󰥟
+          toggle: true
+          enabled: return true;
+          checked: return id(study_lamp_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: light.study_lamp
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: light.study_lamp
+
+        - type: button
+          position: 230, 9
+          dimensions: 84x106
+          text: "Block"
+          icon: 󰚵
+          toggle: true
+          enabled: return true;
+          checked: return id(block_lamp_state).state == "on";
+          on_turn_on:
+            - homeassistant.action:
+                action: homeassistant.turn_on
+                data:
+                  entity_id: switch.block_lamp
+          on_turn_off:
+            - homeassistant.action:
+                action: homeassistant.turn_off
+                data:
+                  entity_id: switch.block_lamp
