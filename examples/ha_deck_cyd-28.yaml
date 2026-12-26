@@ -1,19 +1,13 @@
-# Rooms-based lighting deck for ESP32-2432S028 (2.8" CYD)
+# LCARS-inspired lighting deck for ESP32-2432S028 (2.8" CYD, ILI9341)
+# Uses ESPHome's native mipi_spi display, xpt2046 touchscreen and LVGL.
 # Needs examples/secrets.yaml with: wifi_ssid, wifi_password, ota_password, api_key, deck_title
 #
 # In Home Assistant, enable "Allow the device to perform Home Assistant actions"
 # on this device's ESPHome integration options, or the buttons won't do anything.
 
-substitutions:
-  SCREEN_MAIN: master
-
 esphome:
   name: ha-deck-cyd-28
   friendly_name: HA_Deck_CYD_28
-  libraries:
-    - SPI
-    - Wire
-    - XPT2046_Touchscreen=https://github.com/PaulStoffregen/XPT2046_Touchscreen.git#v1.4
 
 esp32:
   board: esp32dev
@@ -35,43 +29,162 @@ ota:
     id: my_ota
     password: !secret ota_password
 
-external_components:
-  - source:
-      type: local
-      path: ../components
-    components: [ hd_device_cyd_28 ]
-  - source:
-      type: git
-      url: https://github.com/strange-v/ha_deck
-      ref: main
-    components: [ ha_deck ]
+spi:
+  - id: tft_spi
+    clk_pin: GPIO14
+    mosi_pin: GPIO13
+    miso_pin: GPIO12
+  - id: touch_spi
+    clk_pin: GPIO25
+    mosi_pin: GPIO32
+    miso_pin: GPIO39
 
-# Brightness (0-255) of each dimmable light, for the dimmer sliders
+display:
+  - platform: mipi_spi
+    id: tft
+    model: ESP32-2432S028
+    spi_id: tft_spi
+    # Landscape, matching the old LovyanGFX orientation (rotation 3 = MV|MX|MY)
+    dimensions:
+      width: 320
+      height: 240
+    transform:
+      swap_xy: true
+      mirror_x: true
+      mirror_y: true
+
+touchscreen:
+  - platform: xpt2046
+    id: touch
+    spi_id: touch_spi
+    cs_pin: GPIO33
+    interrupt_pin: GPIO36
+    display: tft
+    # Measured on this board: screen X follows the chip's Y axis and screen Y its
+    # X axis, both reversed. Corners read TL(3592,3533) TR(3619,275)
+    # BL(586,3659) BR(483,313). Ranges below apply after swap_xy.
+    calibration:
+      x_min: 220
+      x_max: 3850
+      y_min: 310
+      y_max: 3773
+    transform:
+      swap_xy: true
+      mirror_x: true
+      mirror_y: true
+    on_touch:
+      - light.turn_on:
+          id: backlight
+          brightness: 100%
+
+output:
+  - platform: ledc
+    pin: GPIO21
+    id: backlight_pwm
+
+light:
+  - platform: monochromatic
+    output: backlight_pwm
+    name: "Display Backlight"
+    id: backlight
+    restore_mode: ALWAYS_ON
+
+font:
+  - file: "gfonts://Antonio@700"
+    id: lcars_title
+    size: 26
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:/%-.'"
+  - file: "gfonts://Antonio@700"
+    id: lcars_label
+    size: 20
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:/%-.'"
+  - file: "gfonts://Antonio@700"
+    id: lcars_small
+    size: 15
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/%-."
+  - file: "gfonts://Antonio@700"
+    id: lcars_clock
+    size: 64
+    glyphs: "0123456789:"
+
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: Europe/London
+    on_time:
+      - seconds: /1
+        then:
+          - if:
+              condition:
+                lambda: return id(sntp_time).now().is_valid();
+              then:
+                - lvgl.label.update:
+                    id: clock_label
+                    text: !lambda return id(sntp_time).now().strftime("%H:%M:%S");
+                - lvgl.label.update:
+                    id: date_label
+                    text: !lambda return id(sntp_time).now().strftime("%A %d %B");
+
+# Brightness / colour temperature of dimmable lights, for the sliders
 sensor:
   - platform: homeassistant
     id: lounge_corner_brightness
     entity_id: light.lounge_corner
     attribute: brightness
+    on_value:
+      - lvgl.slider.update:
+          id: lounge_corner_bright_slider
+          value: !lambda |-
+            return std::isnan(x) ? 0 : (int) lroundf(x / 2.55f);
   - platform: homeassistant
     id: extension_1_brightness
     entity_id: light.extension_1
     attribute: brightness
+    on_value:
+      - lvgl.slider.update:
+          id: extension_1_bright_slider
+          value: !lambda |-
+            return std::isnan(x) ? 0 : (int) lroundf(x / 2.55f);
   - platform: homeassistant
     id: extension_2_brightness
     entity_id: light.extension_2
     attribute: brightness
+    on_value:
+      - lvgl.slider.update:
+          id: extension_2_bright_slider
+          value: !lambda |-
+            return std::isnan(x) ? 0 : (int) lroundf(x / 2.55f);
   - platform: homeassistant
     id: extension_3_brightness
     entity_id: light.extension_3
     attribute: brightness
+    on_value:
+      - lvgl.slider.update:
+          id: extension_3_bright_slider
+          value: !lambda |-
+            return std::isnan(x) ? 0 : (int) lroundf(x / 2.55f);
   - platform: homeassistant
     id: study_main_brightness
     entity_id: light.study_main_light
     attribute: brightness
+    on_value:
+      - lvgl.slider.update:
+          id: study_main_bright_slider
+          value: !lambda |-
+            return std::isnan(x) ? 0 : (int) lroundf(x / 2.55f);
   - platform: homeassistant
     id: study_main_kelvin
     entity_id: light.study_main_light
     attribute: color_temp_kelvin
+    on_value:
+      - lvgl.slider.update:
+          id: study_main_warm_slider
+          value: !lambda |-
+            if (std::isnan(x)) return 0;
+            float kmin = std::isnan(id(study_main_kmin).state) ? 2000.0f : id(study_main_kmin).state;
+            float kmax = std::isnan(id(study_main_kmax).state) ? 6500.0f : id(study_main_kmax).state;
+            if (kmax <= kmin) return 0;
+            return (int) lroundf((kmax - x) / (kmax - kmin) * 100.0f);
   - platform: homeassistant
     id: study_main_kmin
     entity_id: light.study_main_light
@@ -84,943 +197,1512 @@ sensor:
     id: study_lamp_brightness
     entity_id: light.study_lamp
     attribute: brightness
+    on_value:
+      - lvgl.slider.update:
+          id: study_lamp_bright_slider
+          value: !lambda |-
+            return std::isnan(x) ? 0 : (int) lroundf(x / 2.55f);
 
-# On/off state of each light/switch: lights up its button and feeds the room counts
+# On/off state of each light: lights up its pill and feeds the room counts
 text_sensor:
   - platform: homeassistant
     id: lounge_corner_state
     entity_id: light.lounge_corner
+    on_value:
+      - lvgl.widget.update:
+          id: lounge_corner_pill
+          state:
+            checked: !lambda return x == "on";
+      - lvgl.widget.update:
+          id: lounge_corner_dim_pill
+          state:
+            checked: !lambda return x == "on";
+      - if:
+          condition:
+            lambda: return x != "on";
+          then:
+            - lvgl.slider.update:
+                id: lounge_corner_bright_slider
+                value: 0
+      - script.execute: update_counts
   - platform: homeassistant
     id: lounge_centre_state
     entity_id: switch.lounge_centre
+    on_value:
+      - lvgl.widget.update:
+          id: lounge_centre_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: lounge_right_state
     entity_id: switch.lounge_right
+    on_value:
+      - lvgl.widget.update:
+          id: lounge_right_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: lounge_tree_state
     entity_id: switch.lounge_tree
+    on_value:
+      - lvgl.widget.update:
+          id: lounge_tree_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: extension_1_state
     entity_id: light.extension_1
+    on_value:
+      - lvgl.widget.update:
+          id: extension_1_pill
+          state:
+            checked: !lambda return x == "on";
+      - lvgl.widget.update:
+          id: extension_1_dim_pill
+          state:
+            checked: !lambda return x == "on";
+      - if:
+          condition:
+            lambda: return x != "on";
+          then:
+            - lvgl.slider.update:
+                id: extension_1_bright_slider
+                value: 0
+      - script.execute: update_counts
   - platform: homeassistant
     id: extension_2_state
     entity_id: light.extension_2
+    on_value:
+      - lvgl.widget.update:
+          id: extension_2_pill
+          state:
+            checked: !lambda return x == "on";
+      - lvgl.widget.update:
+          id: extension_2_dim_pill
+          state:
+            checked: !lambda return x == "on";
+      - if:
+          condition:
+            lambda: return x != "on";
+          then:
+            - lvgl.slider.update:
+                id: extension_2_bright_slider
+                value: 0
+      - script.execute: update_counts
   - platform: homeassistant
     id: extension_3_state
     entity_id: light.extension_3
+    on_value:
+      - lvgl.widget.update:
+          id: extension_3_pill
+          state:
+            checked: !lambda return x == "on";
+      - lvgl.widget.update:
+          id: extension_3_dim_pill
+          state:
+            checked: !lambda return x == "on";
+      - if:
+          condition:
+            lambda: return x != "on";
+          then:
+            - lvgl.slider.update:
+                id: extension_3_bright_slider
+                value: 0
+      - script.execute: update_counts
   - platform: homeassistant
     id: ext_fire_state
     entity_id: switch.extension_tree
+    on_value:
+      - lvgl.widget.update:
+          id: ext_fire_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: ext_tree_state
     entity_id: switch.ben_lamp
+    on_value:
+      - lvgl.widget.update:
+          id: ext_tree_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: kitchen_tree_state
     entity_id: switch.kitchen_tree
+    on_value:
+      - lvgl.widget.update:
+          id: kitchen_tree_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: hall_lamp_state
     entity_id: switch.hall_lamp
+    on_value:
+      - lvgl.widget.update:
+          id: hall_lamp_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: stairs_state
     entity_id: switch.stair_lights
+    on_value:
+      - lvgl.widget.update:
+          id: stairs_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: hall_tree_state
     entity_id: switch.hall_tree
+    on_value:
+      - lvgl.widget.update:
+          id: hall_tree_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: patio_state
     entity_id: switch.patio_lights
+    on_value:
+      - lvgl.widget.update:
+          id: patio_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
   - platform: homeassistant
     id: study_main_state
     entity_id: light.study_main_light
+    on_value:
+      - lvgl.widget.update:
+          id: study_main_pill
+          state:
+            checked: !lambda return x == "on";
+      - lvgl.widget.update:
+          id: study_main_dim_pill
+          state:
+            checked: !lambda return x == "on";
+      - if:
+          condition:
+            lambda: return x != "on";
+          then:
+            - lvgl.slider.update:
+                id: study_main_bright_slider
+                value: 0
+      - script.execute: update_counts
   - platform: homeassistant
     id: study_lamp_state
     entity_id: light.study_lamp
+    on_value:
+      - lvgl.widget.update:
+          id: study_lamp_pill
+          state:
+            checked: !lambda return x == "on";
+      - lvgl.widget.update:
+          id: study_lamp_dim_pill
+          state:
+            checked: !lambda return x == "on";
+      - if:
+          condition:
+            lambda: return x != "on";
+          then:
+            - lvgl.slider.update:
+                id: study_lamp_bright_slider
+                value: 0
+      - script.execute: update_counts
   - platform: homeassistant
     id: block_lamp_state
     entity_id: switch.block_lamp
+    on_value:
+      - lvgl.widget.update:
+          id: block_lamp_pill
+          state:
+            checked: !lambda return x == "on";
+      - script.execute: update_counts
 
-time:
-  - platform: sntp
-    id: sntp_time
-    timezone: Europe/London
-    on_time:
-      - cron: '* * * * * *'
-        then:
-          lambda: |-
-            char buff[10] = "-";
-            auto time = id(sntp_time).now();
-            if (time.is_valid())
-              sprintf(buff, "%02d:%02d:%02d", time.hour, time.minute, time.second);
-            id(local_time).set_value(std::string(buff));
-
-number:
-  - platform: template
-    id: screen_brightness
-    name: Active screen brightness
-    min_value: 0
-    max_value: 100
-    step: 5
-    initial_value: 100
-    restore_value: true
-    set_action:
-      - lambda: |-
-          if (!id(deck).get_inactivity())
-            id(device).set_brightness(x);
-  - platform: template
-    id: inactive_screen_brightness
-    name: Inactive screen brightness
-    min_value: 0
-    max_value: 100
-    step: 5
-    initial_value: 30
-    restore_value: true
-    set_action:
-      - lambda: |-
-          if (id(deck).get_inactivity())
-            id(device).set_brightness(x);
-
-output:
-  - platform: ledc
-    pin: GPIO27
-    id: backlight
-
-light:
-  - platform: monochromatic
-    output: backlight
-    name: "Display Backlight"
-    id: display_light
-    gamma_correct: 1.0
-    restore_mode: ALWAYS_ON
-
-hd_device_cyd_28:
-  id: device
-  brightness: 100
-
-ha_deck:
-  id: deck
-  main_screen: ${SCREEN_MAIN}
-  inactivity:
-    period: 60 # seconds
-  on_inactivity_change:
-    lambda: |-
-      if (x) {
-        id(device).set_brightness(id(inactive_screen_brightness).state);
-        id(deck).switch_screen("${SCREEN_MAIN}");
-      } else {
-        id(device).set_brightness(id(screen_brightness).state);
-      }
-  screens:
-    - name: ${SCREEN_MAIN}
-      widgets:
-        - type: value-card
-          id: local_time
-          position: 10, 10
-          dimensions: 224x100
-          enabled: return true;
-          text: !secret deck_title
-
-        - type: button
-          position: 244, 10
-          dimensions: 68x100
-          text: "All off"
-          icon: 󰐥
-          enabled: return true;
-          on_click:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: "light.lounge_corner, switch.lounge_centre, switch.lounge_right, switch.lounge_tree, light.extension_1, light.extension_2, light.extension_3, switch.extension_tree, switch.ben_lamp, switch.kitchen_tree, switch.hall_lamp, switch.stair_lights, switch.hall_tree, switch.patio_lights, light.study_main_light, light.study_lamp, switch.block_lamp"
-
-        - type: value-card
-          id: lounge_card
-          position: 10, 120
-          dimensions: 68x110
-          text: "Lounge"
-          icon: 󰒹
-          enabled: return true;
-          value: |-
+script:
+  - id: update_counts
+    then:
+      - lvgl.label.update:
+          id: lounge_count
+          text: !lambda |-
             int on = (id(lounge_corner_state).state == "on") + (id(lounge_centre_state).state == "on") + (id(lounge_right_state).state == "on") + (id(lounge_tree_state).state == "on");
             return std::to_string(on) + "/4";
-          on_click:
-            - lambda: id(deck).switch_screen("lounge");
-
-        - type: value-card
-          id: kitchen_card
-          position: 88, 120
-          dimensions: 68x110
-          text: "Kitchen"
-          icon: 󰩰
-          enabled: return true;
-          value: |-
+      - lvgl.label.update:
+          id: kitchen_count
+          text: !lambda |-
             int on = (id(extension_1_state).state == "on") + (id(extension_2_state).state == "on") + (id(extension_3_state).state == "on") + (id(ext_fire_state).state == "on") + (id(ext_tree_state).state == "on") + (id(kitchen_tree_state).state == "on");
             return std::to_string(on) + "/6";
-          on_click:
-            - lambda: id(deck).switch_screen("kitchen");
-
-        - type: value-card
-          id: hall_card
-          position: 166, 120
-          dimensions: 68x110
-          text: "Hall"
-          icon: 󰠚
-          enabled: return true;
-          value: |-
+      - lvgl.label.update:
+          id: hall_count
+          text: !lambda |-
             int on = (id(hall_lamp_state).state == "on") + (id(stairs_state).state == "on") + (id(hall_tree_state).state == "on") + (id(patio_state).state == "on");
             return std::to_string(on) + "/4";
-          on_click:
-            - lambda: id(deck).switch_screen("hall");
-
-        - type: value-card
-          id: study_card
-          position: 244, 120
-          dimensions: 68x110
-          text: "Study"
-          icon: 󱈹
-          enabled: return true;
-          value: |-
+      - lvgl.label.update:
+          id: study_count
+          text: !lambda |-
             int on = (id(study_main_state).state == "on") + (id(study_lamp_state).state == "on") + (id(block_lamp_state).state == "on");
             return std::to_string(on) + "/3";
-          on_click:
-            - lambda: id(deck).switch_screen("study");
+      - lvgl.label.update:
+          id: home_status
+          text: !lambda |-
+            int on = (id(lounge_corner_state).state == "on") + (id(lounge_centre_state).state == "on") + (id(lounge_right_state).state == "on") + (id(lounge_tree_state).state == "on") + (id(extension_1_state).state == "on") + (id(extension_2_state).state == "on") + (id(extension_3_state).state == "on") + (id(ext_fire_state).state == "on") + (id(ext_tree_state).state == "on") + (id(kitchen_tree_state).state == "on") + (id(hall_lamp_state).state == "on") + (id(stairs_state).state == "on") + (id(hall_tree_state).state == "on") + (id(patio_state).state == "on") + (id(study_main_state).state == "on") + (id(study_lamp_state).state == "on") + (id(block_lamp_state).state == "on");
+            if (on == 0) return std::string("ALL LIGHTS OFF");
+            return std::to_string(on) + (on == 1 ? " LIGHT ON" : " LIGHTS ON");
 
-    - name: lounge
+lvgl:
+  displays: [tft]
+  touchscreens: [touch]
+  buffer_size: 25%
+  default_font: lcars_label
+  bg_color: 0x000000
+  text_color: 0xFFCC99
+  theme:
+    button:
+      radius: 0
+      border_width: 0
+      shadow_width: 0
+      outline_width: 0
+      bg_color: 0x6666AA
+      text_color: 0x000000
+      pad_all: 6
+      checked:
+        bg_color: 0xFF9900
+      pressed:
+        bg_color: 0xFFFFFF
+  on_idle:
+    timeout: 60s
+    then:
+      - light.turn_on:
+          id: backlight
+          brightness: 30%
+      - lvgl.page.show: home_page
+      - lvgl.widget.update:
+          id: lounge_room_btn
+          state:
+            checked: false
+      - lvgl.widget.update:
+          id: kitchen_room_btn
+          state:
+            checked: false
+      - lvgl.widget.update:
+          id: hall_room_btn
+          state:
+            checked: false
+      - lvgl.widget.update:
+          id: study_room_btn
+          state:
+            checked: false
+
+  # Frame and room sidebar: drawn above every page
+  top_layer:
+    widgets:
+      - obj:
+          x: 0
+          y: 0
+          width: 84
+          height: 70
+          radius: 30
+          bg_color: 0xFF9900
+          bg_opa: COVER
+          border_width: 0
+          pad_all: 0
+          scrollable: false
+          clickable: false
+
+      - obj:
+          x: 0
+          y: 30
+          width: 84
+          height: 40
+          radius: 0
+          bg_color: 0xFF9900
+          bg_opa: COVER
+          border_width: 0
+          pad_all: 0
+          scrollable: false
+          clickable: false
+
+      - obj:
+          x: 42
+          y: 0
+          width: 42
+          height: 30
+          radius: 0
+          bg_color: 0xFF9900
+          bg_opa: COVER
+          border_width: 0
+          pad_all: 0
+          scrollable: false
+          clickable: false
+
+      - obj:
+          x: 84
+          y: 0
+          width: 70
+          height: 26
+          radius: 0
+          bg_color: 0xFF9900
+          bg_opa: COVER
+          border_width: 0
+          pad_all: 0
+          scrollable: false
+          clickable: false
+
+      - obj:
+          x: 84
+          y: 26
+          width: 10
+          height: 10
+          radius: 0
+          bg_color: 0xFF9900
+          bg_opa: COVER
+          border_width: 0
+          pad_all: 0
+          scrollable: false
+          clickable: false
+
+      - obj:
+          x: 84
+          y: 26
+          width: 20
+          height: 20
+          radius: 10
+          bg_color: 0x000000
+          bg_opa: COVER
+          border_width: 0
+          pad_all: 0
+          scrollable: false
+          clickable: false
+
+      - label:
+          x: 160
+          y: -4
+          width: 156
+          text: !secret deck_title
+          text_font: lcars_title
+          text_color: 0xFF9900
+          text_align: RIGHT
+      # Elbow doubles as the HOME button
+      - button:
+          x: 0
+          y: 0
+          width: 84
+          height: 70
+          bg_opa: TRANSP
+          pressed:
+            bg_opa: COVER
+            bg_color: 0xFFFFFF
+          widgets:
+            - label:
+                text: "HOME"
+                text_font: lcars_small
+                text_color: 0x000000
+                align: BOTTOM_RIGHT
+          on_click:
+            - lvgl.page.show: home_page
+            - lvgl.widget.update:
+                id: lounge_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: kitchen_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: hall_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: study_room_btn
+                state:
+                  checked: false
+
+      - button:
+          id: lounge_room_btn
+          x: 0
+          y: 74
+          width: 84
+          height: 37
+          bg_color: 0xCC99CC
+          pad_all: 4
+          widgets:
+            - label:
+                id: lounge_count
+                text: "0/4"
+                text_font: lcars_small
+                align: TOP_LEFT
+            - label:
+                text: "LOUNGE"
+                align: BOTTOM_RIGHT
+          on_click:
+            - lvgl.page.show: lounge_page
+            - lvgl.widget.update:
+                id: lounge_room_btn
+                state:
+                  checked: true
+            - lvgl.widget.update:
+                id: kitchen_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: hall_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: study_room_btn
+                state:
+                  checked: false
+
+      - button:
+          id: kitchen_room_btn
+          x: 0
+          y: 115
+          width: 84
+          height: 37
+          bg_color: 0x9999FF
+          pad_all: 4
+          widgets:
+            - label:
+                id: kitchen_count
+                text: "0/6"
+                text_font: lcars_small
+                align: TOP_LEFT
+            - label:
+                text: "KITCHEN"
+                align: BOTTOM_RIGHT
+          on_click:
+            - lvgl.page.show: kitchen_page
+            - lvgl.widget.update:
+                id: lounge_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: kitchen_room_btn
+                state:
+                  checked: true
+            - lvgl.widget.update:
+                id: hall_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: study_room_btn
+                state:
+                  checked: false
+
+      - button:
+          id: hall_room_btn
+          x: 0
+          y: 156
+          width: 84
+          height: 37
+          bg_color: 0xFFAA77
+          pad_all: 4
+          widgets:
+            - label:
+                id: hall_count
+                text: "0/4"
+                text_font: lcars_small
+                align: TOP_LEFT
+            - label:
+                text: "HALL"
+                align: BOTTOM_RIGHT
+          on_click:
+            - lvgl.page.show: hall_page
+            - lvgl.widget.update:
+                id: lounge_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: kitchen_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: hall_room_btn
+                state:
+                  checked: true
+            - lvgl.widget.update:
+                id: study_room_btn
+                state:
+                  checked: false
+
+      - button:
+          id: study_room_btn
+          x: 0
+          y: 197
+          width: 84
+          height: 37
+          bg_color: 0xFFCC99
+          pad_all: 4
+          widgets:
+            - label:
+                id: study_count
+                text: "0/3"
+                text_font: lcars_small
+                align: TOP_LEFT
+            - label:
+                text: "STUDY"
+                align: BOTTOM_RIGHT
+          on_click:
+            - lvgl.page.show: study_page
+            - lvgl.widget.update:
+                id: lounge_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: kitchen_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: hall_room_btn
+                state:
+                  checked: false
+            - lvgl.widget.update:
+                id: study_room_btn
+                state:
+                  checked: true
+
+  pages:
+    - id: home_page
+      widgets:
+        - label:
+            id: clock_label
+            x: 100
+            y: 40
+            text: "--:--:--"
+            text_font: lcars_clock
+            text_color: 0xFF9900
+        - label:
+            id: date_label
+            x: 100
+            y: 114
+            text: ""
+            text_color: 0xCC99CC
+        - label:
+            id: home_status
+            x: 100
+            y: 144
+            text: ""
+            text_color: 0xFFCC99
+        - button:
+            x: 100
+            y: 184
+            width: 216
+            height: 52
+            radius: 26
+            bg_color: 0xCC6666
+            widgets:
+              - label:
+                  text: "ALL OFF"
+                  text_font: lcars_title
+                  align: RIGHT_MID
+            on_click:
+              - homeassistant.action:
+                  action: homeassistant.turn_off
+                  data:
+                    entity_id: "light.lounge_corner, switch.lounge_centre, switch.lounge_right, switch.lounge_tree, light.extension_1, light.extension_2, light.extension_3, switch.extension_tree, switch.ben_lamp, switch.kitchen_tree, switch.hall_lamp, switch.stair_lights, switch.hall_tree, switch.patio_lights, light.study_main_light, light.study_lamp, switch.block_lamp"
+    - id: lounge_page
       widgets:
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("$SCREEN_MAIN");
+        - button:
+            id: lounge_corner_pill
+            x: 100
+            y: 44
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "CORNER"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.lounge_corner
+            on_long_press:
+              - lvgl.page.show: dim_lounge_corner_page
 
-        - type: button
-          position: 46, 9
-          dimensions: 84x106
-          text: "Corner"
-          icon: 󰣝
-          toggle: true
-          enabled: return true;
-          checked: return id(lounge_corner_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.lounge_corner
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.lounge_corner
-          on_long_press:
-            - lambda: id(deck).switch_screen("dim_lounge_corner");
+        - button:
+            id: lounge_centre_pill
+            x: 212
+            y: 44
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "CENTRE"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.lounge_centre
 
-        - type: button
-          position: 138, 9
-          dimensions: 84x106
-          text: "Centre"
-          icon: 󰌵
-          toggle: true
-          enabled: return true;
-          checked: return id(lounge_centre_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.lounge_centre
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.lounge_centre
+        - button:
+            id: lounge_right_pill
+            x: 100
+            y: 96
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "RIGHT"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.lounge_right
 
-        - type: button
-          position: 230, 9
-          dimensions: 84x106
-          text: "Right"
-          icon: 󰚵
-          toggle: true
-          enabled: return true;
-          checked: return id(lounge_right_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.lounge_right
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.lounge_right
+        - button:
+            id: lounge_tree_pill
+            x: 212
+            y: 96
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "TREE"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.lounge_tree
 
-        - type: button
-          position: 46, 125
-          dimensions: 84x106
-          text: "Tree"
-          icon: 󰐅
-          toggle: true
-          enabled: return true;
-          checked: return id(lounge_tree_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.lounge_tree
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.lounge_tree
-
-    - name: kitchen
+        - button:
+            x: 212
+            y: 148
+            width: 104
+            height: 44
+            radius: 22
+            bg_color: 0xCC6666
+            widgets:
+              - label:
+                  text: "ROOM OFF"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - homeassistant.action:
+                  action: homeassistant.turn_off
+                  data:
+                    entity_id: "light.lounge_corner, switch.lounge_centre, switch.lounge_right, switch.lounge_tree"
+    - id: kitchen_page
       widgets:
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("$SCREEN_MAIN");
+        - button:
+            id: extension_1_pill
+            x: 100
+            y: 44
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "EXT 1"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.extension_1
+            on_long_press:
+              - lvgl.page.show: dim_extension_1_page
 
-        - type: button
-          position: 46, 9
-          dimensions: 84x106
-          text: "Ext 1"
-          icon: 󰝩
-          toggle: true
-          enabled: return true;
-          checked: return id(extension_1_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.extension_1
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.extension_1
-          on_long_press:
-            - lambda: id(deck).switch_screen("dim_extension_1");
+        - button:
+            id: extension_2_pill
+            x: 212
+            y: 44
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "EXT 2"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.extension_2
+            on_long_press:
+              - lvgl.page.show: dim_extension_2_page
 
-        - type: button
-          position: 138, 9
-          dimensions: 84x106
-          text: "Ext 2"
-          icon: 󰝩
-          toggle: true
-          enabled: return true;
-          checked: return id(extension_2_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.extension_2
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.extension_2
-          on_long_press:
-            - lambda: id(deck).switch_screen("dim_extension_2");
+        - button:
+            id: extension_3_pill
+            x: 100
+            y: 96
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "EXT 3"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.extension_3
+            on_long_press:
+              - lvgl.page.show: dim_extension_3_page
 
-        - type: button
-          position: 230, 9
-          dimensions: 84x106
-          text: "Ext 3"
-          icon: 󰝩
-          toggle: true
-          enabled: return true;
-          checked: return id(extension_3_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.extension_3
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.extension_3
-          on_long_press:
-            - lambda: id(deck).switch_screen("dim_extension_3");
+        - button:
+            id: ext_fire_pill
+            x: 212
+            y: 96
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "EXT FIRE"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.extension_tree
 
-        - type: button
-          position: 46, 125
-          dimensions: 84x106
-          text: "Ext. Fire"
-          icon: 󰸮
-          toggle: true
-          enabled: return true;
-          checked: return id(ext_fire_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.extension_tree
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.extension_tree
+        - button:
+            id: ext_tree_pill
+            x: 100
+            y: 148
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "EXT TREE"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.ben_lamp
 
-        - type: button
-          position: 138, 125
-          dimensions: 84x106
-          text: "Ext. Tree"
-          icon: 󰐅
-          toggle: true
-          enabled: return true;
-          checked: return id(ext_tree_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.ben_lamp
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.ben_lamp
+        - button:
+            id: kitchen_tree_pill
+            x: 212
+            y: 148
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "KIT TREE"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.kitchen_tree
 
-        - type: button
-          position: 230, 125
-          dimensions: 84x106
-          text: "Kit. Tree"
-          icon: 󰐅
-          toggle: true
-          enabled: return true;
-          checked: return id(kitchen_tree_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.kitchen_tree
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.kitchen_tree
-
-    - name: hall
+        - button:
+            x: 212
+            y: 200
+            width: 104
+            height: 36
+            radius: 22
+            bg_color: 0xCC6666
+            widgets:
+              - label:
+                  text: "ROOM OFF"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - homeassistant.action:
+                  action: homeassistant.turn_off
+                  data:
+                    entity_id: "light.extension_1, light.extension_2, light.extension_3, switch.extension_tree, switch.ben_lamp, switch.kitchen_tree"
+    - id: hall_page
       widgets:
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("$SCREEN_MAIN");
+        - button:
+            id: hall_lamp_pill
+            x: 100
+            y: 44
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "HALL LAMP"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.hall_lamp
 
-        - type: button
-          position: 46, 9
-          dimensions: 84x106
-          text: "Hall lamp"
-          icon: 󰚵
-          toggle: true
-          enabled: return true;
-          checked: return id(hall_lamp_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.hall_lamp
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.hall_lamp
+        - button:
+            id: stairs_pill
+            x: 212
+            y: 44
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "STAIRS"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.stair_lights
 
-        - type: button
-          position: 138, 9
-          dimensions: 84x106
-          text: "Stairs"
-          icon: 󰓍
-          toggle: true
-          enabled: return true;
-          checked: return id(stairs_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.stair_lights
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.stair_lights
+        - button:
+            id: hall_tree_pill
+            x: 100
+            y: 96
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "HALL TREE"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.hall_tree
 
-        - type: button
-          position: 230, 9
-          dimensions: 84x106
-          text: "Hall Tree"
-          icon: 󰐅
-          toggle: true
-          enabled: return true;
-          checked: return id(hall_tree_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.hall_tree
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.hall_tree
+        - button:
+            id: patio_pill
+            x: 212
+            y: 96
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "PATIO"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.patio_lights
 
-        - type: button
-          position: 46, 125
-          dimensions: 84x106
-          text: "Patio"
-          icon: 󱁔
-          toggle: true
-          enabled: return true;
-          checked: return id(patio_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.patio_lights
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.patio_lights
-
-    - name: study
+        - button:
+            x: 212
+            y: 148
+            width: 104
+            height: 44
+            radius: 22
+            bg_color: 0xCC6666
+            widgets:
+              - label:
+                  text: "ROOM OFF"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - homeassistant.action:
+                  action: homeassistant.turn_off
+                  data:
+                    entity_id: "switch.hall_lamp, switch.stair_lights, switch.hall_tree, switch.patio_lights"
+    - id: study_page
       widgets:
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("$SCREEN_MAIN");
+        - button:
+            id: study_main_pill
+            x: 100
+            y: 44
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "MAIN"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.study_main_light
+            on_long_press:
+              - lvgl.page.show: dim_study_main_page
 
-        - type: button
-          position: 46, 9
-          dimensions: 84x106
-          text: "Main"
-          icon: 󰝩
-          toggle: true
-          enabled: return true;
-          checked: return id(study_main_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.study_main_light
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.study_main_light
-          on_long_press:
-            - lambda: id(deck).switch_screen("dim_study_main");
+        - button:
+            id: study_lamp_pill
+            x: 212
+            y: 44
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "LAMP"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.study_lamp
+            on_long_press:
+              - lvgl.page.show: dim_study_lamp_page
 
-        - type: button
-          position: 138, 9
-          dimensions: 84x106
-          text: "Lamp"
-          icon: 󰥟
-          toggle: true
-          enabled: return true;
-          checked: return id(study_lamp_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.study_lamp
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.study_lamp
-          on_long_press:
-            - lambda: id(deck).switch_screen("dim_study_lamp");
+        - button:
+            id: block_lamp_pill
+            x: 100
+            y: 96
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "BLOCK"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: switch.block_lamp
 
-        - type: button
-          position: 230, 9
-          dimensions: 84x106
-          text: "Block"
-          icon: 󰚵
-          toggle: true
-          enabled: return true;
-          checked: return id(block_lamp_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: switch.block_lamp
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: switch.block_lamp
-
-    - name: dim_lounge_corner
+        - button:
+            x: 212
+            y: 148
+            width: 104
+            height: 44
+            radius: 22
+            bg_color: 0xCC6666
+            widgets:
+              - label:
+                  text: "ROOM OFF"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - homeassistant.action:
+                  action: homeassistant.turn_off
+                  data:
+                    entity_id: "light.study_main_light, light.study_lamp, switch.block_lamp"
+    - id: dim_lounge_corner_page
       widgets:
+        - label:
+            x: 100
+            y: 38
+            text: "LOUNGE CORNER"
+            text_font: lcars_title
+            text_color: 0xFF9900
+        - label:
+            x: 100
+            y: 74
+            text: "BRIGHTNESS"
+            text_font: lcars_small
+            text_color: 0xCC99CC
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("lounge");
+        - slider:
+            id: lounge_corner_bright_slider
+            x: 100
+            y: 94
+            width: 216
+            height: 26
+            min_value: 0
+            max_value: 100
+            value: 0
+            radius: 0
+            bg_color: 0x333366
+            bg_opa: COVER
+            indicator:
+              radius: 0
+              bg_color: 0xFF9900
+            knob:
+              radius: 0
+              bg_color: 0xFFFFFF
+              pad_all: 0
+              width: 6
+            on_release:
+              - if:
+                  condition:
+                    lambda: return x < 1;
+                  then:
+                    - homeassistant.action:
+                        action: light.turn_off
+                        data:
+                          entity_id: light.lounge_corner
+                  else:
+                    - homeassistant.action:
+                        action: light.turn_on
+                        data:
+                          entity_id: light.lounge_corner
+                          brightness_pct: !lambda return std::to_string((int) x);
 
-        - type: slider
-          position: 46, 5
-          dimensions: 150x230
-          min: -20
-          max: 100
-          enabled: return true;
-          value: |-
-            if (id(lounge_corner_state).state != "on" || std::isnan(id(lounge_corner_brightness).state))
-              return -20;
-            return (int32_t) lroundf(id(lounge_corner_brightness).state / 2.55f);
-          on_change:
-            - if:
-                condition:
-                  lambda: return x <= 0;
-                then:
-                  - homeassistant.action:
-                      action: light.turn_off
-                      data:
-                        entity_id: light.lounge_corner
-                else:
-                  - homeassistant.action:
-                      action: light.turn_on
-                      data:
-                        entity_id: light.lounge_corner
-                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+        - button:
+            id: lounge_corner_dim_pill
+            x: 100
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "ON / OFF"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.lounge_corner
 
-        - type: button
-          position: 206, 9
-          dimensions: 106x222
-          text: "Corner"
-          icon: 󰣝
-          toggle: true
-          enabled: return true;
-          checked: return id(lounge_corner_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.lounge_corner
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.lounge_corner
-
-    - name: dim_extension_1
+        - button:
+            x: 212
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            bg_color: 0xCC99CC
+            widgets:
+              - label:
+                  text: "BACK"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - lvgl.page.show: lounge_page
+    - id: dim_extension_1_page
       widgets:
+        - label:
+            x: 100
+            y: 38
+            text: "KITCHEN EXT 1"
+            text_font: lcars_title
+            text_color: 0xFF9900
+        - label:
+            x: 100
+            y: 74
+            text: "BRIGHTNESS"
+            text_font: lcars_small
+            text_color: 0xCC99CC
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("kitchen");
+        - slider:
+            id: extension_1_bright_slider
+            x: 100
+            y: 94
+            width: 216
+            height: 26
+            min_value: 0
+            max_value: 100
+            value: 0
+            radius: 0
+            bg_color: 0x333366
+            bg_opa: COVER
+            indicator:
+              radius: 0
+              bg_color: 0xFF9900
+            knob:
+              radius: 0
+              bg_color: 0xFFFFFF
+              pad_all: 0
+              width: 6
+            on_release:
+              - if:
+                  condition:
+                    lambda: return x < 1;
+                  then:
+                    - homeassistant.action:
+                        action: light.turn_off
+                        data:
+                          entity_id: light.extension_1
+                  else:
+                    - homeassistant.action:
+                        action: light.turn_on
+                        data:
+                          entity_id: light.extension_1
+                          brightness_pct: !lambda return std::to_string((int) x);
 
-        - type: slider
-          position: 46, 5
-          dimensions: 150x230
-          min: -20
-          max: 100
-          enabled: return true;
-          value: |-
-            if (id(extension_1_state).state != "on" || std::isnan(id(extension_1_brightness).state))
-              return -20;
-            return (int32_t) lroundf(id(extension_1_brightness).state / 2.55f);
-          on_change:
-            - if:
-                condition:
-                  lambda: return x <= 0;
-                then:
-                  - homeassistant.action:
-                      action: light.turn_off
-                      data:
-                        entity_id: light.extension_1
-                else:
-                  - homeassistant.action:
-                      action: light.turn_on
-                      data:
-                        entity_id: light.extension_1
-                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+        - button:
+            id: extension_1_dim_pill
+            x: 100
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "ON / OFF"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.extension_1
 
-        - type: button
-          position: 206, 9
-          dimensions: 106x222
-          text: "Ext 1"
-          icon: 󰝩
-          toggle: true
-          enabled: return true;
-          checked: return id(extension_1_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.extension_1
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.extension_1
-
-    - name: dim_extension_2
+        - button:
+            x: 212
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            bg_color: 0xCC99CC
+            widgets:
+              - label:
+                  text: "BACK"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - lvgl.page.show: kitchen_page
+    - id: dim_extension_2_page
       widgets:
+        - label:
+            x: 100
+            y: 38
+            text: "KITCHEN EXT 2"
+            text_font: lcars_title
+            text_color: 0xFF9900
+        - label:
+            x: 100
+            y: 74
+            text: "BRIGHTNESS"
+            text_font: lcars_small
+            text_color: 0xCC99CC
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("kitchen");
+        - slider:
+            id: extension_2_bright_slider
+            x: 100
+            y: 94
+            width: 216
+            height: 26
+            min_value: 0
+            max_value: 100
+            value: 0
+            radius: 0
+            bg_color: 0x333366
+            bg_opa: COVER
+            indicator:
+              radius: 0
+              bg_color: 0xFF9900
+            knob:
+              radius: 0
+              bg_color: 0xFFFFFF
+              pad_all: 0
+              width: 6
+            on_release:
+              - if:
+                  condition:
+                    lambda: return x < 1;
+                  then:
+                    - homeassistant.action:
+                        action: light.turn_off
+                        data:
+                          entity_id: light.extension_2
+                  else:
+                    - homeassistant.action:
+                        action: light.turn_on
+                        data:
+                          entity_id: light.extension_2
+                          brightness_pct: !lambda return std::to_string((int) x);
 
-        - type: slider
-          position: 46, 5
-          dimensions: 150x230
-          min: -20
-          max: 100
-          enabled: return true;
-          value: |-
-            if (id(extension_2_state).state != "on" || std::isnan(id(extension_2_brightness).state))
-              return -20;
-            return (int32_t) lroundf(id(extension_2_brightness).state / 2.55f);
-          on_change:
-            - if:
-                condition:
-                  lambda: return x <= 0;
-                then:
-                  - homeassistant.action:
-                      action: light.turn_off
-                      data:
-                        entity_id: light.extension_2
-                else:
-                  - homeassistant.action:
-                      action: light.turn_on
-                      data:
-                        entity_id: light.extension_2
-                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+        - button:
+            id: extension_2_dim_pill
+            x: 100
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "ON / OFF"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.extension_2
 
-        - type: button
-          position: 206, 9
-          dimensions: 106x222
-          text: "Ext 2"
-          icon: 󰝩
-          toggle: true
-          enabled: return true;
-          checked: return id(extension_2_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.extension_2
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.extension_2
-
-    - name: dim_extension_3
+        - button:
+            x: 212
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            bg_color: 0xCC99CC
+            widgets:
+              - label:
+                  text: "BACK"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - lvgl.page.show: kitchen_page
+    - id: dim_extension_3_page
       widgets:
+        - label:
+            x: 100
+            y: 38
+            text: "KITCHEN EXT 3"
+            text_font: lcars_title
+            text_color: 0xFF9900
+        - label:
+            x: 100
+            y: 74
+            text: "BRIGHTNESS"
+            text_font: lcars_small
+            text_color: 0xCC99CC
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("kitchen");
+        - slider:
+            id: extension_3_bright_slider
+            x: 100
+            y: 94
+            width: 216
+            height: 26
+            min_value: 0
+            max_value: 100
+            value: 0
+            radius: 0
+            bg_color: 0x333366
+            bg_opa: COVER
+            indicator:
+              radius: 0
+              bg_color: 0xFF9900
+            knob:
+              radius: 0
+              bg_color: 0xFFFFFF
+              pad_all: 0
+              width: 6
+            on_release:
+              - if:
+                  condition:
+                    lambda: return x < 1;
+                  then:
+                    - homeassistant.action:
+                        action: light.turn_off
+                        data:
+                          entity_id: light.extension_3
+                  else:
+                    - homeassistant.action:
+                        action: light.turn_on
+                        data:
+                          entity_id: light.extension_3
+                          brightness_pct: !lambda return std::to_string((int) x);
 
-        - type: slider
-          position: 46, 5
-          dimensions: 150x230
-          min: -20
-          max: 100
-          enabled: return true;
-          value: |-
-            if (id(extension_3_state).state != "on" || std::isnan(id(extension_3_brightness).state))
-              return -20;
-            return (int32_t) lroundf(id(extension_3_brightness).state / 2.55f);
-          on_change:
-            - if:
-                condition:
-                  lambda: return x <= 0;
-                then:
-                  - homeassistant.action:
-                      action: light.turn_off
-                      data:
-                        entity_id: light.extension_3
-                else:
-                  - homeassistant.action:
-                      action: light.turn_on
-                      data:
-                        entity_id: light.extension_3
-                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+        - button:
+            id: extension_3_dim_pill
+            x: 100
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "ON / OFF"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.extension_3
 
-        - type: button
-          position: 206, 9
-          dimensions: 106x222
-          text: "Ext 3"
-          icon: 󰝩
-          toggle: true
-          enabled: return true;
-          checked: return id(extension_3_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.extension_3
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.extension_3
-
-    - name: dim_study_main
+        - button:
+            x: 212
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            bg_color: 0xCC99CC
+            widgets:
+              - label:
+                  text: "BACK"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - lvgl.page.show: kitchen_page
+    - id: dim_study_main_page
       widgets:
+        - label:
+            x: 100
+            y: 38
+            text: "STUDY MAIN"
+            text_font: lcars_title
+            text_color: 0xFF9900
+        - label:
+            x: 100
+            y: 74
+            text: "BRIGHTNESS"
+            text_font: lcars_small
+            text_color: 0xCC99CC
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("study");
+        - slider:
+            id: study_main_bright_slider
+            x: 100
+            y: 94
+            width: 216
+            height: 26
+            min_value: 0
+            max_value: 100
+            value: 0
+            radius: 0
+            bg_color: 0x333366
+            bg_opa: COVER
+            indicator:
+              radius: 0
+              bg_color: 0xFF9900
+            knob:
+              radius: 0
+              bg_color: 0xFFFFFF
+              pad_all: 0
+              width: 6
+            on_release:
+              - if:
+                  condition:
+                    lambda: return x < 1;
+                  then:
+                    - homeassistant.action:
+                        action: light.turn_off
+                        data:
+                          entity_id: light.study_main_light
+                  else:
+                    - homeassistant.action:
+                        action: light.turn_on
+                        data:
+                          entity_id: light.study_main_light
+                          brightness_pct: !lambda return std::to_string((int) x);
 
-        - type: slider
-          position: 46, 5
-          dimensions: 88x230
-          text: "Bright"
-          min: -20
-          max: 100
-          enabled: return true;
-          value: |-
-            if (id(study_main_state).state != "on" || std::isnan(id(study_main_brightness).state))
-              return -20;
-            return (int32_t) lroundf(id(study_main_brightness).state / 2.55f);
-          on_change:
-            - if:
-                condition:
-                  lambda: return x <= 0;
-                then:
-                  - homeassistant.action:
-                      action: light.turn_off
-                      data:
-                        entity_id: light.study_main_light
-                else:
-                  - homeassistant.action:
-                      action: light.turn_on
-                      data:
-                        entity_id: light.study_main_light
-                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+        - label:
+            x: 100
+            y: 130
+            text: "WARMTH"
+            text_font: lcars_small
+            text_color: 0xCC99CC
 
-        - type: slider
-          position: 142, 5
-          dimensions: 88x230
-          text: "Warmth"
-          min: -20
-          max: 100
-          enabled: return true;
-          value: |-
-            float k = id(study_main_kelvin).state;
-            if (id(study_main_state).state != "on" || std::isnan(k))
-              return -20;
-            float kmin = std::isnan(id(study_main_kmin).state) ? 2000.0f : id(study_main_kmin).state;
-            float kmax = std::isnan(id(study_main_kmax).state) ? 6500.0f : id(study_main_kmax).state;
-            if (kmax <= kmin) return -20;
-            return (int32_t) lroundf((kmax - k) / (kmax - kmin) * 100.0f);
-          on_change:
-            - homeassistant.action:
-                action: light.turn_on
-                data:
-                  entity_id: light.study_main_light
-                  color_temp_kelvin: !lambda |-
-                    float kmin = std::isnan(id(study_main_kmin).state) ? 2000.0f : id(study_main_kmin).state;
-                    float kmax = std::isnan(id(study_main_kmax).state) ? 6500.0f : id(study_main_kmax).state;
-                    float w = std::max<int32_t>(0, std::min<int32_t>(x, 100)) / 100.0f;
-                    return std::to_string((int) lroundf(kmax - w * (kmax - kmin)));
+        - slider:
+            id: study_main_warm_slider
+            x: 100
+            y: 150
+            width: 216
+            height: 26
+            min_value: 0
+            max_value: 100
+            value: 0
+            radius: 0
+            bg_color: 0x333366
+            bg_opa: COVER
+            indicator:
+              radius: 0
+              bg_color: 0xFFCC99
+            knob:
+              radius: 0
+              bg_color: 0xFFFFFF
+              pad_all: 0
+              width: 6
+            on_release:
+              - homeassistant.action:
+                  action: light.turn_on
+                  data:
+                    entity_id: light.study_main_light
+                    color_temp_kelvin: !lambda |-
+                      float kmin = std::isnan(id(study_main_kmin).state) ? 2000.0f : id(study_main_kmin).state;
+                      float kmax = std::isnan(id(study_main_kmax).state) ? 6500.0f : id(study_main_kmax).state;
+                      return std::to_string((int) lroundf(kmax - (x / 100.0f) * (kmax - kmin)));
 
-        - type: button
-          position: 238, 9
-          dimensions: 74x222
-          text: "Main"
-          icon: 󰝩
-          toggle: true
-          enabled: return true;
-          checked: return id(study_main_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.study_main_light
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.study_main_light
+        - button:
+            id: study_main_dim_pill
+            x: 100
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "ON / OFF"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.study_main_light
 
-    - name: dim_study_lamp
+        - button:
+            x: 212
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            bg_color: 0xCC99CC
+            widgets:
+              - label:
+                  text: "BACK"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - lvgl.page.show: study_page
+    - id: dim_study_lamp_page
       widgets:
+        - label:
+            x: 100
+            y: 38
+            text: "STUDY LAMP"
+            text_font: lcars_title
+            text_color: 0xFF9900
+        - label:
+            x: 100
+            y: 74
+            text: "BRIGHTNESS"
+            text_font: lcars_small
+            text_color: 0xCC99CC
 
-        - type: button
-          position: 6, 9
-          dimensions: 30x222
-          icon: 󰅁
-          enabled: return true;
-          on_click:
-            - lambda: id(deck).switch_screen("study");
+        - slider:
+            id: study_lamp_bright_slider
+            x: 100
+            y: 94
+            width: 216
+            height: 26
+            min_value: 0
+            max_value: 100
+            value: 0
+            radius: 0
+            bg_color: 0x333366
+            bg_opa: COVER
+            indicator:
+              radius: 0
+              bg_color: 0xFF9900
+            knob:
+              radius: 0
+              bg_color: 0xFFFFFF
+              pad_all: 0
+              width: 6
+            on_release:
+              - if:
+                  condition:
+                    lambda: return x < 1;
+                  then:
+                    - homeassistant.action:
+                        action: light.turn_off
+                        data:
+                          entity_id: light.study_lamp
+                  else:
+                    - homeassistant.action:
+                        action: light.turn_on
+                        data:
+                          entity_id: light.study_lamp
+                          brightness_pct: !lambda return std::to_string((int) x);
 
-        - type: slider
-          position: 46, 5
-          dimensions: 150x230
-          min: -20
-          max: 100
-          enabled: return true;
-          value: |-
-            if (id(study_lamp_state).state != "on" || std::isnan(id(study_lamp_brightness).state))
-              return -20;
-            return (int32_t) lroundf(id(study_lamp_brightness).state / 2.55f);
-          on_change:
-            - if:
-                condition:
-                  lambda: return x <= 0;
-                then:
-                  - homeassistant.action:
-                      action: light.turn_off
-                      data:
-                        entity_id: light.study_lamp
-                else:
-                  - homeassistant.action:
-                      action: light.turn_on
-                      data:
-                        entity_id: light.study_lamp
-                        brightness_pct: !lambda return std::to_string(std::min<int32_t>(x, 100));
+        - button:
+            id: study_lamp_dim_pill
+            x: 100
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            widgets:
+              - label:
+                  text: "ON / OFF"
+                  align: BOTTOM_RIGHT
+            on_short_click:
+              - homeassistant.action:
+                  action: homeassistant.toggle
+                  data:
+                    entity_id: light.study_lamp
 
-        - type: button
-          position: 206, 9
-          dimensions: 106x222
-          text: "Lamp"
-          icon: 󰥟
-          toggle: true
-          enabled: return true;
-          checked: return id(study_lamp_state).state == "on";
-          on_turn_on:
-            - homeassistant.action:
-                action: homeassistant.turn_on
-                data:
-                  entity_id: light.study_lamp
-          on_turn_off:
-            - homeassistant.action:
-                action: homeassistant.turn_off
-                data:
-                  entity_id: light.study_lamp
+        - button:
+            x: 212
+            y: 192
+            width: 104
+            height: 44
+            radius: 22
+            bg_color: 0xCC99CC
+            widgets:
+              - label:
+                  text: "BACK"
+                  align: BOTTOM_RIGHT
+            on_click:
+              - lvgl.page.show: study_page
